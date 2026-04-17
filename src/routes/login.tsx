@@ -52,17 +52,17 @@ function LoginPage() {
           <h2 className="font-heading text-3xl font-bold text-foreground">Welcome back</h2>
           <p className="mt-2 text-sm text-muted-foreground">Log in with your Shiv Nadar University @snu.edu.in email</p>
 
-          <form className="mt-8 space-y-4" onSubmit={(e) => e.preventDefault()}>
+          <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
             <div>
               <label className="block text-sm font-semibold mb-1.5">University Email</label>
-              <input type="email" placeholder="you@snu.edu.in" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
+              <input name="email" type="email" placeholder="you@snu.edu.in" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
             </div>
             <div>
               <div className="flex justify-between mb-1.5">
                 <label className="block text-sm font-semibold">Password</label>
                 <button type="button" className="text-xs text-primary font-semibold">Forgot password?</button>
               </div>
-              <input type="password" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
+              <input name="password" type="password" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
             </div>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <input type="checkbox" className="rounded border-input" /> Keep me logged in
