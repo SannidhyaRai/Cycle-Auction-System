@@ -74,7 +74,7 @@ function AuctionDetail() {
 
                 <h2 className="mt-10 font-heading text-xl font-bold">Specifications</h2>
                 <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
-                  {Object.entries(auction.specs).map(([k, v]) => (
+                  {(Object.entries(auction.specs) as [string, string][]).map(([k, v]) => (
                     <div key={k} className="rounded-xl border border-border bg-card p-4">
                       <dt className="text-xs uppercase text-muted-foreground">{k}</dt>
                       <dd className="mt-1 font-semibold text-foreground">{v}</dd>
