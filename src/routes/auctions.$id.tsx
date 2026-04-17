@@ -4,6 +4,7 @@ import { Footer } from "@/components/Footer";
 import { auctions } from "@/data/auctions";
 import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/auctions/$id")({
   component: AuctionDetail,
