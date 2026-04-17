@@ -1,5 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bike, Check } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/register")({
   component: RegisterPage,
@@ -18,6 +19,23 @@ const branches = [
 ];
 
 function RegisterPage() {
+  const navigate = useNavigate();
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const email = String(data.get("email") || "");
+    const name = String(data.get("name") || "");
+    const password = String(data.get("password") || "");
+    const confirm = String(data.get("confirm") || "");
+    const agree = data.get("agree");
+    if (!name || !email || !password) return toast.error("Please fill all required fields");
+    if (!email.endsWith("@snu.edu.in")) return toast.error("Use your @snu.edu.in email");
+    if (password.length < 6) return toast.error("Password must be at least 6 characters");
+    if (password !== confirm) return toast.error("Passwords do not match");
+    if (!agree) return toast.error("Please accept the terms");
+    toast.success("Account created! Welcome to CycleHub SNU.");
+    setTimeout(() => navigate({ to: "/auctions" }), 600);
+  };
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <aside className="hidden lg:flex flex-col justify-between bg-foreground text-background p-12">
