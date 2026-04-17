@@ -123,12 +123,12 @@ function AuctionDetail() {
 
                 <div className="mt-6">
                   <p className="text-xs text-muted-foreground">Current Highest Bid</p>
-                  <p className="font-heading text-4xl font-bold text-amber">₹{auction.currentBid.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{auction.bids} bids · Base: ₹{auction.baseBid.toLocaleString()}</p>
+                  <p className="font-heading text-4xl font-bold text-amber">₹{currentBid.toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{bidsCount} bids · Base: ₹{auction.baseBid.toLocaleString()}</p>
                 </div>
 
                 <div className="mt-6">
-                  <p className="text-sm font-semibold text-foreground mb-2">Quick bids</p>
+                  <p className="text-sm font-semibold text-foreground mb-2">Quick bids · min ₹{minNext.toLocaleString()}</p>
                   <div className="grid grid-cols-2 gap-2">
                     {quickBids.map((b) => (
                       <button
@@ -149,12 +149,16 @@ function AuctionDetail() {
                       type="number"
                       value={bid}
                       onChange={(e) => setBid(e.target.value)}
-                      placeholder="Your bid"
+                      onKeyDown={(e) => { if (e.key === "Enter") placeBid(); }}
+                      placeholder={`Min ${minNext}`}
                       className="w-full bg-transparent py-2 px-2 text-sm focus:outline-none"
                     />
                   </div>
                 </div>
-                <button className="mt-3 w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition">
+                <button
+                  onClick={placeBid}
+                  className="mt-3 w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition"
+                >
                   Place Bid →
                 </button>
 
