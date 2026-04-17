@@ -45,8 +45,21 @@ export const Route = createFileRoute("/auctions/$id")({
 
 function AuctionDetail() {
   const { auction } = Route.useLoaderData();
-  const quickBids = [auction.currentBid + 100, auction.currentBid + 300, auction.currentBid + 600, auction.currentBid + 1100];
+  const [currentBid, setCurrentBid] = useState(auction.currentBid);
+  const [bidsCount, setBidsCount] = useState(auction.bids);
   const [bid, setBid] = useState("");
+  const minNext = currentBid + 100;
+  const quickBids = [minNext, currentBid + 300, currentBid + 600, currentBid + 1100];
+
+  const placeBid = () => {
+    const amount = Number(bid);
+    if (!bid || isNaN(amount)) return toast.error("Enter a valid bid amount");
+    if (amount < minNext) return toast.error(`Bid must be at least ₹${minNext.toLocaleString()}`);
+    setCurrentBid(amount);
+    setBidsCount((c) => c + 1);
+    setBid("");
+    toast.success(`Bid of ₹${amount.toLocaleString()} placed!`);
+  };
 
   return (
     <div className="min-h-screen bg-background">
