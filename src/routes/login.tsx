@@ -13,6 +13,17 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
+  const navigate = useNavigate();
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const email = String(data.get("email") || "");
+    const password = String(data.get("password") || "");
+    if (!email || !password) return toast.error("Enter your email and password");
+    if (!email.endsWith("@snu.edu.in")) return toast.error("Use your @snu.edu.in email");
+    toast.success("Welcome back!");
+    setTimeout(() => navigate({ to: "/auctions" }), 500);
+  };
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <aside className="hidden lg:flex flex-col justify-between bg-foreground text-background p-12">
