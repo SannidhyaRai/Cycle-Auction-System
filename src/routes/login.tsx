@@ -1,5 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bike } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -12,6 +13,17 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
+  const navigate = useNavigate();
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const email = String(data.get("email") || "");
+    const password = String(data.get("password") || "");
+    if (!email || !password) return toast.error("Enter your email and password");
+    if (!email.endsWith("@snu.edu.in")) return toast.error("Use your @snu.edu.in email");
+    toast.success("Welcome back!");
+    setTimeout(() => navigate({ to: "/auctions" }), 500);
+  };
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <aside className="hidden lg:flex flex-col justify-between bg-foreground text-background p-12">
@@ -51,17 +63,17 @@ function LoginPage() {
           <h2 className="font-heading text-3xl font-bold text-foreground">Welcome back</h2>
           <p className="mt-2 text-sm text-muted-foreground">Log in with your Shiv Nadar University @snu.edu.in email</p>
 
-          <form className="mt-8 space-y-4" onSubmit={(e) => e.preventDefault()}>
+          <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
             <div>
               <label className="block text-sm font-semibold mb-1.5">University Email</label>
-              <input type="email" placeholder="you@snu.edu.in" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
+              <input name="email" type="email" placeholder="you@snu.edu.in" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
             </div>
             <div>
               <div className="flex justify-between mb-1.5">
                 <label className="block text-sm font-semibold">Password</label>
                 <button type="button" className="text-xs text-primary font-semibold">Forgot password?</button>
               </div>
-              <input type="password" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
+              <input name="password" type="password" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
             </div>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <input type="checkbox" className="rounded border-input" /> Keep me logged in

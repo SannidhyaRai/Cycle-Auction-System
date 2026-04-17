@@ -1,5 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bike, Check } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/register")({
   component: RegisterPage,
@@ -18,6 +19,23 @@ const branches = [
 ];
 
 function RegisterPage() {
+  const navigate = useNavigate();
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const email = String(data.get("email") || "");
+    const name = String(data.get("name") || "");
+    const password = String(data.get("password") || "");
+    const confirm = String(data.get("confirm") || "");
+    const agree = data.get("agree");
+    if (!name || !email || !password) return toast.error("Please fill all required fields");
+    if (!email.endsWith("@snu.edu.in")) return toast.error("Use your @snu.edu.in email");
+    if (password.length < 6) return toast.error("Password must be at least 6 characters");
+    if (password !== confirm) return toast.error("Passwords do not match");
+    if (!agree) return toast.error("Please accept the terms");
+    toast.success("Account created! Welcome to CycleHub SNU.");
+    setTimeout(() => navigate({ to: "/auctions" }), 600);
+  };
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <aside className="hidden lg:flex flex-col justify-between bg-foreground text-background p-12">
@@ -57,30 +75,30 @@ function RegisterPage() {
           <h2 className="font-heading text-3xl font-bold text-foreground">Create your account</h2>
           <p className="mt-2 text-sm text-muted-foreground">SNU students only · Use your @snu.edu.in email</p>
 
-          <form className="mt-6 space-y-4" onSubmit={(e) => e.preventDefault()}>
-            <Input label="Full Name" />
-            <Input label="University Email" type="email" placeholder="you@snu.edu.in" hint="Must end with @snu.edu.in" />
-            <Input label="Roll Number" hint="10-digit numeric roll number" />
+          <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+            <Input name="name" label="Full Name" />
+            <Input name="email" label="University Email" type="email" placeholder="you@snu.edu.in" hint="Must end with @snu.edu.in" />
+            <Input name="roll" label="Roll Number" hint="10-digit numeric roll number" />
             <div>
               <label className="block text-sm font-semibold mb-1.5">Branch / Programme</label>
-              <select className={inputCls}>
+              <select name="branch" className={inputCls}>
                 <option value="">Select branch</option>
                 {branches.map((b) => <option key={b}>{b}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-sm font-semibold mb-1.5">Year</label>
-              <select className={inputCls}>
+              <select name="year" className={inputCls}>
                 <option value="">Select year</option>
                 {["1st Year","2nd Year","3rd Year","4th Year","5th Year","Alumni"].map(y => <option key={y}>{y}</option>)}
               </select>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <Input label="Password" type="password" />
-              <Input label="Confirm Password" type="password" />
+              <Input name="password" label="Password" type="password" />
+              <Input name="confirm" label="Confirm Password" type="password" />
             </div>
             <label className="flex items-start gap-2 text-xs text-muted-foreground">
-              <input type="checkbox" className="mt-0.5 rounded border-input" />
+              <input type="checkbox" name="agree" className="mt-0.5 rounded border-input" />
               <span>I agree to the <a className="text-primary font-semibold" href="#">Terms of Service</a> and <a className="text-primary font-semibold" href="#">Community Guidelines</a>. I confirm I am a Shiv Nadar University student.</span>
             </label>
             <button type="submit" className="w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition">Create Account</button>
@@ -98,11 +116,11 @@ function RegisterPage() {
 
 const inputCls = "w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary";
 
-function Input({ label, type = "text", placeholder, hint }: { label: string; type?: string; placeholder?: string; hint?: string }) {
+function Input({ name, label, type = "text", placeholder, hint }: { name: string; label: string; type?: string; placeholder?: string; hint?: string }) {
   return (
     <div>
       <label className="block text-sm font-semibold mb-1.5">{label}</label>
-      <input type={type} placeholder={placeholder} className={inputCls} />
+      <input name={name} type={type} placeholder={placeholder} className={inputCls} />
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
