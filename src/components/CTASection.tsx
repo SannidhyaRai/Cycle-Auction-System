@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { Link } from "@tanstack/react-router";
 
 export function CTASection() {
   return (
@@ -26,12 +27,12 @@ export function CTASection() {
             <p className="text-xs text-background/50">
               Use your Shiv Nadar University email to get started
             </p>
-            <button className="w-full rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-teal-dark">
+            <Link to="/register" className="block w-full rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-teal-dark">
               Register & Start Bidding →
-            </button>
+            </Link>
             <p className="text-xs text-background/40">
               Already have an account?{" "}
-              <button className="text-primary underline underline-offset-2">Log in</button>
+              <Link to="/login" className="text-primary underline underline-offset-2">Log in</Link>
             </p>
           </div>
         </motion.div>

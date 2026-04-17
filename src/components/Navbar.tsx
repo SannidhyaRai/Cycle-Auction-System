@@ -18,16 +18,16 @@ export function Navbar() {
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">
-          <Link to="/" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Browse Auctions</Link>
-          <Link to="/" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Sell a Cycle</Link>
-          <Link to="/" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">How It Works</Link>
+          <Link to="/auctions" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Browse Auctions</Link>
+          <Link to="/sell" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Sell a Cycle</Link>
+          <a href="/#how-it-works" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">How It Works</a>
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <button className="text-sm font-medium text-foreground hover:text-primary transition-colors">Log In</button>
-          <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-teal-dark transition-colors">
+          <Link to="/login" className="text-sm font-medium text-foreground hover:text-primary transition-colors">Log In</Link>
+          <Link to="/register" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-teal-dark transition-colors">
             Register
-          </button>
+          </Link>
         </div>
 
         <button className="md:hidden text-foreground" onClick={() => setOpen(!open)}>
@@ -38,12 +38,12 @@ export function Navbar() {
       {open && (
         <div className="border-t border-border bg-background px-6 py-4 md:hidden">
           <nav className="flex flex-col gap-3">
-            <Link to="/" className="text-sm font-medium text-muted-foreground">Browse Auctions</Link>
-            <Link to="/" className="text-sm font-medium text-muted-foreground">Sell a Cycle</Link>
-            <Link to="/" className="text-sm font-medium text-muted-foreground">How It Works</Link>
+            <Link to="/auctions" className="text-sm font-medium text-muted-foreground">Browse Auctions</Link>
+            <Link to="/sell" className="text-sm font-medium text-muted-foreground">Sell a Cycle</Link>
+            <a href="/#how-it-works" className="text-sm font-medium text-muted-foreground">How It Works</a>
             <hr className="border-border" />
-            <button className="text-sm font-medium text-foreground">Log In</button>
-            <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Register</button>
+            <Link to="/login" className="text-sm font-medium text-foreground">Log In</Link>
+            <Link to="/register" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Register</Link>
           </nav>
         </div>
       )}

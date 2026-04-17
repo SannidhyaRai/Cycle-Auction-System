@@ -1,40 +1,17 @@
 import { motion } from "framer-motion";
-import cycle1 from "@/assets/cycle-1.jpg";
-import cycle2 from "@/assets/cycle-2.jpg";
-import cycle3 from "@/assets/cycle-3.jpg";
+import { Link } from "@tanstack/react-router";
+import { auctions as allAuctions } from "@/data/auctions";
 
-const auctions = [
-  {
-    id: 1,
-    image: cycle1,
-    title: "Trek FX3 Disc — 2023 Model",
-    seller: "Arjun K.",
-    condition: "New",
-    timeLeft: "1h 29m",
-    currentBid: "₹8,500",
-    bids: 12,
-  },
-  {
-    id: 2,
-    image: cycle2,
-    title: "Giant Talon 3 Mountain Bike",
-    seller: "Priya S.",
-    condition: "Used",
-    timeLeft: "3h 29m",
-    currentBid: "₹4,200",
-    bids: 7,
-  },
-  {
-    id: 3,
-    image: cycle3,
-    title: "Firefox Tread 700C City Bike",
-    seller: "Rahul M.",
-    condition: "Used",
-    timeLeft: "7h 59m",
-    currentBid: "₹3,100",
-    bids: 5,
-  },
-];
+const auctions = allAuctions.slice(0, 3).map((a) => ({
+  id: a.id,
+  image: a.image,
+  title: a.title,
+  seller: a.seller,
+  condition: a.condition,
+  timeLeft: a.timeLeft,
+  currentBid: `₹${a.currentBid.toLocaleString()}`,
+  bids: a.bids,
+}));
 
 export function FeaturedAuctions() {
   return (

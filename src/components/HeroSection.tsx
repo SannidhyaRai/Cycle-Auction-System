@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { ArrowUpRight, Clock, ChevronRight } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import heroCycle from "@/assets/hero-cycle.jpg";
 
 export function HeroSection() {
@@ -53,14 +54,14 @@ export function HeroSection() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.3 }}
           >
-            <button className="group inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-teal-dark hover:shadow-xl hover:shadow-primary/30">
+            <Link to="/auctions" className="group inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-teal-dark hover:shadow-xl hover:shadow-primary/30">
               Start Bidding
               <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-            </button>
-            <button className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-6 py-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-accent">
+            </Link>
+            <Link to="/sell" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-6 py-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-accent">
               List Your Cycle
               <ChevronRight className="h-4 w-4" />
-            </button>
+            </Link>
           </motion.div>
 
           <motion.div
