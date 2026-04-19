@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bike } from "lucide-react";
 import { toast } from "sonner";
+import { useState } from "react";
+import { useAuth, loginApi } from "../lib/auth";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -14,16 +16,31 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const navigate = useNavigate();
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const { login } = useAuth();
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const email = String(data.get("email") || "");
     const password = String(data.get("password") || "");
+    
     if (!email || !password) return toast.error("Enter your email and password");
     if (!email.endsWith("@snu.edu.in")) return toast.error("Use your @snu.edu.in email");
-    toast.success("Welcome back!");
-    setTimeout(() => navigate({ to: "/auctions" }), 500);
+
+    setLoading(true);
+    try {
+      const { user, token } = await loginApi(email, password);
+      login(user, token);
+      toast.success(`Welcome back, ${user.name}!`);
+      navigate({ to: "/profile" });
+    } catch (err: any) {
+      toast.error(err.message || "Login failed");
+    } finally {
+      setLoading(false);
+    }
   };
+
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <aside className="hidden lg:flex flex-col justify-between bg-foreground text-background p-12">
@@ -78,7 +95,9 @@ function LoginPage() {
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <input type="checkbox" className="rounded border-input" /> Keep me logged in
             </label>
-            <button type="submit" className="w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition">Log In</button>
+            <button type="submit" disabled={loading} className="w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition disabled:opacity-50">
+              {loading ? "Logging in..." : "Log In"}
+            </button>
           </form>
 
           <p className="mt-6 text-sm text-muted-foreground text-center">

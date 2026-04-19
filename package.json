@@ -8,7 +8,9 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "backend:install": "npm install --prefix backend",
+    "backend:dev": "npm run dev --prefix backend"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",

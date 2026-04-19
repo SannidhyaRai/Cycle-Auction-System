@@ -1,5 +1,6 @@
 import { createRouter, useRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { AuthProvider, useAuth } from "./lib/auth";
 
 function DefaultErrorComponent({
   error,

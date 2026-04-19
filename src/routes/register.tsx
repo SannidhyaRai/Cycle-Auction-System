@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bike, Check } from "lucide-react";
 import { toast } from "sonner";
+import { useState } from "react";
+import { useAuth, registerApi } from "../lib/auth";
 
 export const Route = createFileRoute("/register")({
   component: RegisterPage,
@@ -20,22 +22,53 @@ const branches = [
 
 function RegisterPage() {
   const navigate = useNavigate();
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const { login } = useAuth();
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const email = String(data.get("email") || "");
     const name = String(data.get("name") || "");
     const password = String(data.get("password") || "");
     const confirm = String(data.get("confirm") || "");
+    const rollNumber = String(data.get("roll") || "");
+    const branch = String(data.get("branch") || "");
+    const year = String(data.get("year") || "");
+    const hostel = String(data.get("hostel") || "");
+    const contact = String(data.get("contact") || "");
     const agree = data.get("agree");
-    if (!name || !email || !password) return toast.error("Please fill all required fields");
+
+    if (!name || !email || !password || !rollNumber || !branch || !year) {
+      return toast.error("Please fill all required fields");
+    }
     if (!email.endsWith("@snu.edu.in")) return toast.error("Use your @snu.edu.in email");
     if (password.length < 6) return toast.error("Password must be at least 6 characters");
     if (password !== confirm) return toast.error("Passwords do not match");
     if (!agree) return toast.error("Please accept the terms");
-    toast.success("Account created! Welcome to CycleHub SNU.");
-    setTimeout(() => navigate({ to: "/auctions" }), 600);
+
+    setLoading(true);
+    try {
+      const { user, token } = await registerApi({
+        name,
+        email,
+        contact,
+        password,
+        rollNumber,
+        branch,
+        year,
+        hostel: hostel || undefined,
+      });
+      login(user, token);
+      toast.success(`Welcome, ${user.name}!`);
+      navigate({ to: "/profile" });
+    } catch (err: any) {
+      toast.error(err.message || "Registration failed");
+    } finally {
+      setLoading(false);
+    }
   };
+
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <aside className="hidden lg:flex flex-col justify-between bg-foreground text-background p-12">
@@ -78,6 +111,7 @@ function RegisterPage() {
           <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
             <Input name="name" label="Full Name" />
             <Input name="email" label="University Email" type="email" placeholder="you@snu.edu.in" hint="Must end with @snu.edu.in" />
+            <Input name="contact" label="Contact Number" placeholder="+91 98765 43210" />
             <Input name="roll" label="Roll Number" hint="10-digit numeric roll number" />
             <div>
               <label className="block text-sm font-semibold mb-1.5">Branch / Programme</label>
@@ -93,6 +127,7 @@ function RegisterPage() {
                 {["1st Year","2nd Year","3rd Year","4th Year","5th Year","Alumni"].map(y => <option key={y}>{y}</option>)}
               </select>
             </div>
+            <Input name="hostel" label="Hostel (Optional)" placeholder="e.g. GH, BH, FH" />
             <div className="grid grid-cols-2 gap-4">
               <Input name="password" label="Password" type="password" />
               <Input name="confirm" label="Confirm Password" type="password" />
@@ -101,7 +136,9 @@ function RegisterPage() {
               <input type="checkbox" name="agree" className="mt-0.5 rounded border-input" />
               <span>I agree to the <a className="text-primary font-semibold" href="#">Terms of Service</a> and <a className="text-primary font-semibold" href="#">Community Guidelines</a>. I confirm I am a Shiv Nadar University student.</span>
             </label>
-            <button type="submit" className="w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition">Create Account</button>
+            <button type="submit" disabled={loading} className="w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition disabled:opacity-50">
+              {loading ? "Creating account..." : "Create Account"}
+            </button>
           </form>
 
           <p className="mt-6 text-sm text-muted-foreground text-center">
