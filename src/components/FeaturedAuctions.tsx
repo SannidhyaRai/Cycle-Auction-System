@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
+import { Clock, User } from "lucide-react";
 import { auctions as allAuctions } from "@/data/auctions";
 
 const auctions = allAuctions.slice(0, 3).map((a) => ({
@@ -7,6 +8,7 @@ const auctions = allAuctions.slice(0, 3).map((a) => ({
   image: a.image,
   title: a.title,
   seller: a.seller,
+  sellerInitial: a.sellerInitial,
   condition: a.condition,
   timeLeft: a.timeLeft,
   currentBid: `₹${a.currentBid.toLocaleString()}`,
@@ -15,7 +17,7 @@ const auctions = allAuctions.slice(0, 3).map((a) => ({
 
 export function FeaturedAuctions() {
   return (
-    <section className="py-20 px-6">
+    <section className="py-20 px-6 bg-gradient-to-b from-background to-muted/30">
       <div className="mx-auto max-w-7xl">
         <div className="flex items-end justify-between mb-10">
           <div>
@@ -43,9 +45,9 @@ export function FeaturedAuctions() {
               <Link
                 to="/auctions/$id"
                 params={{ id: auction.id }}
-                className="group block overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-xl hover:shadow-foreground/5"
+                className="group block overflow-hidden rounded-2xl border border-border bg-card shadow-md transition-all duration-300 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1"
               >
-                <div className="relative overflow-hidden">
+                <div className="relative overflow-hidden bg-muted">
                   <img
                     src={auction.image}
                     alt={auction.title}
@@ -54,32 +56,43 @@ export function FeaturedAuctions() {
                     height={512}
                     className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                  <span className={`absolute left-3 top-3 rounded-md px-2.5 py-1 text-xs font-bold ${
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${
                     auction.condition === "New"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
+                      ? "bg-green-500 text-white"
+                      : auction.condition === "Like New"
+                      ? "bg-blue-500 text-white"
+                      : "bg-orange-500 text-white"
                   }`}>
                     {auction.condition}
                   </span>
-                  <span className="absolute right-3 top-3 rounded-md bg-foreground/70 px-2.5 py-1 text-xs font-bold text-background">
-                    {auction.timeLeft}
-                  </span>
+                  <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+                    <span className="flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-xs text-white">
+                      <Clock className="h-3 w-3" />
+                      {auction.timeLeft}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="p-5 space-y-3">
-                  <p className="text-xs text-muted-foreground">Listed by {auction.seller}</p>
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-primary text-xs font-bold">
+                      {auction.sellerInitial}
+                    </div>
+                    <p className="text-xs text-muted-foreground">by {auction.seller}</p>
+                  </div>
                   <h3 className="font-heading text-base font-bold text-card-foreground leading-snug">
                     {auction.title}
                   </h3>
 
-                  <div className="flex items-end justify-between pt-2">
+                  <div className="flex items-end justify-between pt-2 border-t border-border">
                     <div>
                       <p className="text-xs text-muted-foreground">Current Bid</p>
-                      <p className="font-heading text-xl font-bold text-amber">{auction.currentBid}</p>
-                      <p className="text-xs text-muted-foreground">{auction.bids} bids placed</p>
+                      <p className="font-heading text-2xl font-bold text-foreground">{auction.currentBid}</p>
+                      <p className="text-xs text-muted-foreground">{auction.bids} bids</p>
                     </div>
                     <span className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors group-hover:bg-teal-dark">
-                      Place Bid
+                      Bid Now
                     </span>
                   </div>
                 </div>

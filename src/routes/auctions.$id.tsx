@@ -1,5 +1,4 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard } from "lucide-react";
 import { useState, useEffect } from "react";

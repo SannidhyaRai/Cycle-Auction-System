@@ -33,7 +33,7 @@ function LoginPage() {
       const { user, token } = await loginApi(email, password);
       login(user, token);
       toast.success(`Welcome back, ${user.name}!`);
-      navigate({ to: "/profile" });
+      window.location.href = "/";
     } catch (err: any) {
       toast.error(err.message || "Login failed");
     } finally {

@@ -1,8 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { ArrowLeft, Check, ImagePlus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { Bike, Check, ArrowRight, MapPin, ArrowLeft, ImagePlus } from "lucide-react";
+import { useState, useRef } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/sell")({
@@ -98,7 +97,6 @@ function SellPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar />
       <section className="pt-28 pb-10 px-6 border-b border-border bg-surface">
         <div className="mx-auto max-w-4xl">
           <Link to="/auctions" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition mb-4">

@@ -1,6 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
 import cycle1 from "@/assets/cycle-1.jpg";
 import cycle2 from "@/assets/cycle-2.jpg";
 import cycle3 from "@/assets/cycle-3.jpg";
@@ -85,8 +83,6 @@ function AuctionsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar />
-
       {/* Header */}
       <section className="pt-28 pb-12 px-6 border-b border-border bg-surface">
         <div className="mx-auto max-w-7xl">
@@ -240,8 +236,6 @@ function AuctionsPage() {
           )}
         </div>
       </section>
-
-      <Footer />
     </div>
   );
 }

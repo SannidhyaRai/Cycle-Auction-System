@@ -1,5 +1,7 @@
-import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import React, { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
+import { Navbar } from "@/components/Navbar";
+import { useState } from "react";
 
 import appCss from "../styles.css?url";
 
@@ -68,42 +70,12 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
-  const storedToken = typeof window !== "undefined" ? localStorage.getItem("cyclehub_token") : null;
-  const storedUser = typeof window !== "undefined" ? localStorage.getItem("cyclehub_user") : null;
-  const isAuthenticated = !!storedToken && !!storedUser;
-  const user = storedUser ? JSON.parse(storedUser) : null;
-
-  const handleLogout = () => {
-    localStorage.removeItem("cyclehub_token");
-    localStorage.removeItem("cyclehub_user");
-    window.location.reload();
-  };
-
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-input bg-background/95 backdrop-blur">
-        <div className="container mx-auto flex h-14 items-center justify-between px-4">
-          <Link to="/" className="flex items-center gap-2">
-            <span className="font-heading text-lg font-bold">CycleHub SNU</span>
-          </Link>
-          <nav className="flex items-center gap-4">
-            {isAuthenticated ? (
-              <>
-                <span className="text-sm text-muted-foreground">Logged in as</span>
-                <span className="font-semibold">{user?.name}</span>
-                <Link to="/profile" className="text-sm font-medium hover:text-primary">Profile</Link>
-                <button onClick={handleLogout} className="text-sm text-muted-foreground hover:text-foreground">Logout</button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" className="text-sm font-medium hover:text-primary">Log In</Link>
-                <Link to="/register" className="text-sm font-medium hover:text-primary">Register</Link>
-              </>
-            )}
-          </nav>
-        </div>
-      </header>
-      <Outlet />
+      <Navbar />
+      <div className="pt-16">
+        <Outlet />
+      </div>
       <Toaster richColors position="top-center" />
     </div>
   );

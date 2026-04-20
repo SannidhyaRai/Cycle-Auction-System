@@ -195,20 +195,29 @@ app.post("/api/register", async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    console.log("[REGISTER] Inserting into Person table...");
+    console.log("[REGISTER] Query: INSERT INTO Person (`Name`, `Email`, `Contact number`, `PasswordHash`) VALUES (?, ?, ?, ?)");
+    console.log("[REGISTER] Params:", { name, email, contact });
     const [personResult] = await connection.query(
-      "INSERT INTO Person (Name, Email, Contact, Password) VALUES (?, ?, ?, ?)",
+      "INSERT INTO Person (`Name`, `Email`, `Contact number`, `PasswordHash`) VALUES (?, ?, ?, ?)",
       [name, email, contact, hashedPassword]
     );
+    console.log("[REGISTER] Person insert result:", personResult);
     const personId = (personResult as any).insertId;
     console.log("[REGISTER] Inserted Person with ID:", personId);
 
     console.log("[REGISTER] Inserting into Student table...");
-    await connection.query(
-      "INSERT INTO Student (`Person_Persson id`, Roll_No, Branch, Year, Hostel) VALUES (?, ?, ?, ?, ?)",
-      [personId, rollNumber, branch, year, hostel || null]
-    );
-    console.log("[REGISTER] Inserted Student record");
+    console.log("[REGISTER] Query: INSERT INTO Student (`student id`, `Person_Persson id`, `Branch`, `Year`, `Hostel`) VALUES (?, ?, ?, ?, ?)");
+    console.log("[REGISTER] Student Params:", { personId, rollNumber, branch, year, hostel });
+    try {
+      await connection.query(
+        "INSERT INTO Student (`student id`, `Person_Persson id`, `Branch`, `Year`, `Hostel`) VALUES (?, ?, ?, ?, ?)",
+        [rollNumber, personId, branch, year, hostel || null]
+      );
+      console.log("[REGISTER] Inserted Student record");
+    } catch (studentError: any) {
+      console.error("[REGISTER] Student insert error:", studentError.message);
+      throw studentError;
+    }
 
     await connection.commit();
     console.log("[REGISTER] Transaction committed successfully");
@@ -244,13 +253,12 @@ app.post("/api/login", async (req, res) => {
   console.log("[LOGIN] Attempt for:", email);
 
   try {
-    const [rows] = await pool.query(
-      "SELECT p.`Persson id` AS id, p.Name, p.Email, p.Contact, p.Password, s.Roll_No, s.Branch, s.Year, s.Hostel "
+    const query = "SELECT p.`Persson id` AS id, p.Name, p.Email, p.`Contact number` AS Contact, p.PasswordHash, s.`student id` AS Roll_No, s.`Branch`, s.`Year`, s.`Hostel` "
       + "FROM Person p "
       + "JOIN Student s ON p.`Persson id` = s.`Person_Persson id` "
-      + "WHERE p.Email = ?",
-      [email]
-    );
+      + "WHERE p.Email = ?";
+    console.log("[LOGIN] Query:", query);
+    const [rows] = await pool.query(query, [email]);
 
     if ((rows as any[]).length === 0) {
       console.log("[LOGIN] User not found:", email);
@@ -258,7 +266,9 @@ app.post("/api/login", async (req, res) => {
     }
 
     const user = (rows as any[])[0];
-    const passwordMatch = await bcrypt.compare(password, user.Password);
+    console.log("[LOGIN] User found:", user.Name);
+    const passwordMatch = await bcrypt.compare(password, user.PasswordHash);
+    console.log("[LOGIN] Password match:", passwordMatch);
 
     if (!passwordMatch) {
       console.log("[LOGIN] Invalid password for:", email);
@@ -283,6 +293,8 @@ app.post("/api/login", async (req, res) => {
       },
       token,
     });
+    console.log("[LOGIN] Response sent:", { name: user.Name, rollNumber: user.Roll_No, branch: user.Branch });
+    console.log("[LOGIN] Response sent successfully");
   } catch (error) {
     console.error("[LOGIN] Error:", error);
     res.status(500).json({ message: "Login failed" });
@@ -295,13 +307,12 @@ app.get("/api/profile", authMiddleware, async (req: AuthRequest, res: Response) 
   console.log("[PROFILE] Fetching profile for personId:", personId);
 
   try {
-    const [rows] = await pool.query(
-      "SELECT p.`Persson id` AS id, p.Name, p.Email, p.Contact, s.Roll_No, s.Branch, s.Year, s.Hostel "
+    const query = "SELECT p.`Persson id` AS id, p.Name, p.Email, p.`Contact number` AS Contact, s.`student id` AS Roll_No, s.`Branch`, s.`Year`, s.`Hostel` "
       + "FROM Person p "
       + "JOIN Student s ON p.`Persson id` = s.`Person_Persson id` "
-      + "WHERE p.`Persson id` = ?",
-      [personId]
-    );
+      + "WHERE p.`Persson id` = ?";
+    console.log("[PROFILE] Query:", query);
+    const [rows] = await pool.query(query, [personId]);
 
     if ((rows as any[]).length === 0) {
       return res.status(404).json({ message: "User not found" });
@@ -322,6 +333,7 @@ app.get("/api/profile", authMiddleware, async (req: AuthRequest, res: Response) 
         hostel: user.Hostel,
       },
     });
+    console.log("[PROFILE] Response sent successfully");
   } catch (error) {
     console.error("[PROFILE] Error:", error);
     res.status(500).json({ message: "Failed to fetch profile" });
