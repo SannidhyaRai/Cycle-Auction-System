@@ -1,8 +1,7 @@
+"use client";
+
 import { createFileRoute, Link } from "@tanstack/react-router";
 import cycle1 from "@/assets/cycle-1.jpg";
-import cycle2 from "@/assets/cycle-2.jpg";
-import cycle3 from "@/assets/cycle-3.jpg";
-import hero from "@/assets/hero-cycle.jpg";
 import { Plus, Eye, Gavel } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -22,7 +21,7 @@ const categories = ["All", "Road", "Mountain", "Hybrid", "City", "Electric", "Vi
 const conditions = ["All", "New", "Like New", "Good", "Fair"];
 
 type AuctionSummary = {
-  id: string;
+  id: number;
   cycleId: number;
   title: string;
   brand: string;
@@ -30,22 +29,17 @@ type AuctionSummary = {
   category: string;
   condition: string;
   seller: string;
-  sellerInitial: string;
-  timeLeft: string;
   currentBid: number;
   baseBid: number;
   bids: number;
   watching: number;
   description: string;
   endingSoon: boolean;
+  timeLeft?: string;
+  photo?: string;
 };
 
-const imageMap: Record<number, string> = {
-  1: cycle1,
-  2: cycle2,
-  3: cycle3,
-  4: hero,
-};
+const defaultPhoto = cycle1;
 
 function AuctionsPage() {
   const [cat, setCat] = useState("All");
@@ -57,7 +51,7 @@ function AuctionsPage() {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/auctions")
+    fetch("http://localhost:4000/api/auctions")
       .then(async (res) => {
         if (!res.ok) throw new Error((await res.json()).message || "Failed to load auctions");
         return res.json();
@@ -162,15 +156,14 @@ function AuctionsPage() {
           ) : (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filtered.map((a) => (
-                <Link
+                <div
                   key={a.id}
-                  to="/auctions/$id"
-                  params={{ id: a.id }}
-                  className="group overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-xl hover:shadow-foreground/5"
+                  onClick={() => window.location.href = `/auctions/${a.id}`}
+                  className="group block overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-xl hover:shadow-foreground/5 cursor-pointer"
                 >
                   <div className="relative overflow-hidden">
                     <img
-                      src={imageMap[a.cycleId] ?? hero}
+                      src={a.photo ? `http://localhost:4000${a.photo}` : defaultPhoto}
                       alt={a.title}
                       loading="lazy"
                       className="h-52 w-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -206,7 +199,7 @@ function AuctionsPage() {
                       {a.brand} · {a.year} · Listed by {a.seller}
                     </p>
 
-                    <h3 className="font-heading text-base font-bold text-card-foreground leading-snug hover:underline">
+                    <h3 className="font-heading text-base font-bold text-card-foreground leading-snug group-hover:underline">
                       {a.title}
                     </h3>
 
@@ -222,15 +215,12 @@ function AuctionsPage() {
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-teal-dark transition"
-                      >
+                      <span className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                         Bid Now
-                      </button>
+                      </span>
                     </div>
                   </div>
-                </Link>
+                </div>
               ))}
             </div>
           )}

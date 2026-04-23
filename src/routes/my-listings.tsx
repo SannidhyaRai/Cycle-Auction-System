@@ -1,0 +1,109 @@
+"use client";
+
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Bike, Tag, Clock, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+
+export const Route = createFileRoute("/my-listings")({
+  component: MyListingsPage,
+});
+
+const API_URL = "http://localhost:4000";
+const TOKEN_KEY = "cyclehub_token";
+
+function MyListingsPage() {
+  const [listings, setListings] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    fetch(`${API_URL}/api/my-listings`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(res => res.json())
+      .then(data => {
+        setListings(data.listings || []);
+      })
+      .catch(err => console.error("Failed to fetch listings:", err))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background pt-16">
+        <Bike className="h-12 w-12 animate-spin text-primary mx-auto" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background pb-12">
+      <div className="max-w-4xl mx-auto px-6 pt-28">
+        <div className="mb-8">
+          <h1 className="font-heading text-3xl font-bold text-foreground">My Listings</h1>
+          <p className="text-muted-foreground mt-1">Manage your cycle listings</p>
+        </div>
+
+        {listings.length === 0 ? (
+          <div className="text-center p-12 rounded-2xl border border-border">
+            <Tag className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+            <p className="text-lg font-medium mb-4">No listings yet</p>
+            <Link to="/sell" className="inline-block bg-primary px-6 py-3 rounded-lg text-white font-medium hover:bg-teal-600">
+              List Your Cycle
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {listings.map((listing: any) => (
+              <div key={listing.cycleId} className="rounded-2xl border border-border bg-card p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="font-heading text-lg font-bold">{listing.brand} {listing.model}</h3>
+                    <p className="text-sm text-muted-foreground">{listing.age} years old</p>
+                  </div>
+                  {listing.hasAuction ? (
+                    <span className="px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-medium">
+                      Live Auction
+                    </span>
+                  ) : (
+                    <span className="px-3 py-1 rounded-full bg-muted text-muted-foreground text-sm font-medium">
+                      No Auction Yet
+                    </span>
+                  )}
+                </div>
+                {listing.hasAuction ? (
+                  <div className="grid grid-cols-3 gap-4">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Current Bid</p>
+                      <p className="font-bold text-lg">₹{listing.currentBid.toLocaleString()}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Bids Received</p>
+                      <p className="font-bold text-lg flex items-center gap-1">
+                        <Users className="h-4 w-4" />
+                        {listing.bidCount}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Ends</p>
+                      <p className="font-bold text-sm">{listing.endTime}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <Link to="/sell" className="inline-block bg-primary px-4 py-2 rounded-lg text-white text-sm font-medium hover:bg-teal-600">
+                    Create Auction
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

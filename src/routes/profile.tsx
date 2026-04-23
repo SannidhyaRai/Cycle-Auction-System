@@ -1,52 +1,41 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Bike, User, MapPin, BookOpen, GraduationCap, LogOut } from "lucide-react";
+"use client";
+
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Bike, User, MapPin, BookOpen, GraduationCap, LogOut, Gavel, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
-import { useAuth, profileApi } from "../lib/auth";
 
 export const Route = createFileRoute("/profile")({
   component: ProfilePage,
-  head: () => ({
-    meta: [
-      { title: "My Profile — CycleHub SNU" },
-      { name: "description", content: "Your CycleHub SNU profile." },
-    ],
-  }),
 });
 
+const TOKEN_KEY = "cyclehub_token";
+const USER_KEY = "cyclehub_user";
+
 function ProfilePage() {
-  const navigate = useNavigate();
-  const { user, token, logout, isAuthenticated } = useAuth();
+  const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!token) {
-      navigate({ to: "/login" });
-      return;
+    const storedToken = localStorage.getItem(TOKEN_KEY);
+    const storedUser = localStorage.getItem(USER_KEY);
+    
+    if (storedToken && storedUser) {
+      setUser(JSON.parse(storedUser));
     }
-
-    const fetchProfile = async () => {
-      try {
-        await profileApi(token);
-      } catch (err: any) {
-        toast.error(err.message || "Failed to fetch profile");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProfile();
-  }, [token]);
+    setLoading(false);
+  }, []);
 
   const handleLogout = () => {
-    logout();
-    toast.success("Logged out successfully");
-    navigate({ to: "/login" });
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    toast.success("Logged out!");
+    window.location.href = "/login";
   };
 
-  if (loading || !user) {
+  if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center bg-background pt-16">
         <div className="text-center">
           <Bike className="h-12 w-12 animate-spin text-primary mx-auto" />
           <p className="mt-4 text-muted-foreground">Loading profile...</p>
@@ -55,71 +44,99 @@ function ProfilePage() {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-input bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-              <Bike className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <span className="font-heading text-lg font-bold">CycleHub SNU</span>
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background pt-16">
+        <div className="text-center p-8 rounded-2xl border border-border">
+          <User className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+          <p className="text-lg font-medium mb-4">Please log in to view your profile</p>
+          <Link to="/login" className="inline-block bg-primary px-6 py-3 rounded-lg text-white font-medium hover:bg-teal-600">
+            Go to Login
           </Link>
-          <nav className="flex items-center gap-4">
-            <span className="text-sm text-muted-foreground">Logged in as</span>
-            <span className="font-semibold">{user.name}</span>
-            <button onClick={handleLogout} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-              <LogOut className="h-4 w-4" />
-              Logout
-            </button>
-          </nav>
         </div>
-      </header>
+      </div>
+    );
+  }
 
-      <main className="container mx-auto px-4 py-8">
-        <div className="mx-auto max-w-2xl">
-          <div className="mb-8">
-            <h1 className="font-heading text-3xl font-bold text-foreground">My Profile</h1>
-            <p className="text-muted-foreground">Manage your account details</p>
+  return (
+    <div className="min-h-screen bg-background pb-12">
+      <div className="max-w-4xl mx-auto px-6 pt-28">
+        <div className="mb-8">
+          <h1 className="font-heading text-3xl font-bold text-foreground">My Profile</h1>
+          <p className="text-muted-foreground mt-1">Your account information</p>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          <div className="md:col-span-2 space-y-6">
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+              <div className="flex items-center gap-4 mb-6 pb-6 border-b border-border">
+                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-primary to-teal-400 text-white text-3xl font-bold">
+                  {user?.name?.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <h2 className="font-heading text-2xl font-bold">{user?.name}</h2>
+                  <p className="text-muted-foreground">{user?.email}</p>
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <InfoCard icon={BookOpen} label="Roll Number" value={user?.rollNumber || "Not set"} />
+                <InfoCard icon={GraduationCap} label="Branch" value={user?.branch || "Not set"} />
+                <InfoCard icon={MapPin} label="Year" value={user?.year || "Not set"} />
+                <InfoCard icon={MapPin} label="Hostel" value={user?.hostel || "Not specified"} />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+              <h3 className="font-bold text-lg mb-4">Quick Actions</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Link to="/auctions" className="flex items-center gap-3 p-4 rounded-xl border border-border hover:bg-muted transition-colors">
+                  <Gavel className="h-6 w-6 text-primary" />
+                  <div>
+                    <p className="font-medium">Browse Auctions</p>
+                    <p className="text-xs text-muted-foreground">Find your next cycle</p>
+                  </div>
+                </Link>
+                <Link to="/sell" className="flex items-center gap-3 p-4 rounded-xl border border-border hover:bg-muted transition-colors">
+                  <Tag className="h-6 w-6 text-primary" />
+                  <div>
+                    <p className="font-medium">List Your Cycle</p>
+                    <p className="text-xs text-muted-foreground">Start selling</p>
+                  </div>
+                </Link>
+              </div>
+            </div>
           </div>
 
-          <div className="rounded-lg border border-input bg-card p-6 space-y-6">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary">
-                <User className="h-8 w-8 text-primary-foreground" />
-              </div>
-              <div>
-                <h2 className="font-heading text-2xl font-bold">{user.name}</h2>
-                <p className="text-muted-foreground">{user.email}</p>
-              </div>
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+              <h3 className="font-bold mb-4">Account Settings</h3>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-3 w-full p-4 rounded-xl border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
+              >
+                <LogOut className="h-5 w-5" />
+                <span className="font-medium">Logout</span>
+              </button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <InfoCard icon={BookOpen} label="Roll Number" value={user.rollNumber} />
-              <InfoCard icon={GraduationCap} label="Branch" value={user.branch} />
-              <InfoCard icon={BookOpen} label="Year" value={user.year} />
-              <InfoCard icon={MapPin} label="Hostel" value={user.hostel || "Not specified"} />
-            </div>
-
-            <div className="flex gap-3 pt-4">
-              <Link to="/auctions" className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:bg-teal-dark">
-                Browse Auctions
-              </Link>
-              <Link to="/sell" className="rounded-lg border border-input px-4 py-2 text-sm font-semibold hover:bg-accent">
-                Sell a Cycle
-              </Link>
+            <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 to-teal-400/10 p-6">
+              <p className="text-sm text-muted-foreground">Logged in as</p>
+              <p className="font-bold">{user?.email}</p>
             </div>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
 
 function InfoCard({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-input bg-background p-4">
-      <Icon className="h-5 w-5 text-muted-foreground" />
+    <div className="flex items-center gap-3 p-4 rounded-xl bg-muted/50">
+      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-background">
+        <Icon className="h-5 w-5 text-primary" />
+      </div>
       <div>
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className="font-semibold">{value}</p>

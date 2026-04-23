@@ -1,21 +1,50 @@
+"use client";
+
 import { Link } from "@tanstack/react-router";
-import { Bike, Menu, X, User } from "lucide-react";
-import { useState } from "react";
+import { Bike, Menu, X, User, Gavel, Tag, LogOut } from "lucide-react";
+import { useState, useEffect } from "react";
+
+const TOKEN_KEY = "cyclehub_token";
+const USER_KEY = "cyclehub_user";
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [user, setUser] = useState<any>(null);
+  const isAuthenticated = !!user;
 
-  const storedToken = typeof window !== "undefined" ? localStorage.getItem("cyclehub_token") : null;
-  const storedUser = typeof window !== "undefined" ? localStorage.getItem("cyclehub_user") : null;
-  const isAuthenticated = !!storedToken && !!storedUser;
-  const user = storedUser ? JSON.parse(storedUser) : null;
+  useEffect(() => {
+    setMounted(true);
+    const storedToken = localStorage.getItem(TOKEN_KEY);
+    const storedUser = localStorage.getItem(USER_KEY);
+    if (storedToken && storedUser) {
+      setUser(JSON.parse(storedUser));
+    }
+  }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("cyclehub_token");
-    localStorage.removeItem("cyclehub_user");
-    window.location.reload();
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    window.location.href = "/";
   };
+
+  if (!mounted) {
+    return (
+      <header className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-b border-border h-16">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
+          <Link to="/" className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary shadow-lg">
+              <Bike className="h-5 w-5 text-primary-foreground" />
+            </div>
+            <span className="font-heading text-xl font-bold text-foreground">
+              CycleHub <span className="text-primary">SNU</span>
+            </span>
+          </Link>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-b border-border">
@@ -24,40 +53,52 @@ export function Navbar() {
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary shadow-lg">
             <Bike className="h-5 w-5 text-primary-foreground" />
           </div>
-          <span className="font-heading text-xl font-bold tracking-tight text-foreground">
+          <span className="font-heading text-xl font-bold text-foreground">
             CycleHub <span className="text-primary">SNU</span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-8 md:flex">
-          <Link to="/auctions" className="text-sm font-medium text-muted-foreground hover:text-foreground hover:text-primary transition-colors">Auctions</Link>
-          <Link to="/sell" className="text-sm font-medium text-muted-foreground hover:text-foreground hover:text-primary transition-colors">Sell</Link>
-          <a href="/#how-it-works" className="text-sm font-medium text-muted-foreground hover:text-foreground hover:text-primary transition-colors">How It Works</a>
+        <nav className="hidden items-center gap-1 md:flex">
+          <Link to="/auctions" className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">Auctions</Link>
+          <Link to="/sell" className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">Sell</Link>
+          <a href="/#how-it-works" className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">How It Works</a>
         </nav>
 
         <div className="hidden items-center gap-4 md:flex">
-          {isAuthenticated ? (
+          {isAuthenticated && user ? (
             <div className="relative">
               <button 
                 onClick={() => setShowDropdown(!showDropdown)}
-                className="flex items-center gap-2 hover:bg-muted px-2 py-1 rounded-lg transition-colors"
+                className="flex items-center gap-2 hover:bg-muted px-3 py-2 rounded-full transition-all"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-primary to-teal-400 text-white font-bold shadow-md">
-                  {user?.name?.charAt(0).toUpperCase()}
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-primary to-teal-400 text-white font-bold">
+                  {user.name?.charAt(0).toUpperCase()}
                 </div>
               </button>
               {showDropdown && (
                 <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-background shadow-xl z-50 overflow-hidden">
-                  <div className="px-4 py-3 bg-gradient-to-r from-muted to-background border-b border-border">
-                    <p className="font-semibold text-foreground">{user?.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
+                  <div className="px-4 py-3 border-b border-border">
+                    <p className="font-bold text-sm">{user.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                   </div>
                   <div className="py-2">
-                    <Link to="/profile" className="block px-4 py-2 text-sm hover:bg-muted text-foreground" onClick={() => setShowDropdown(false)}>
-                      My Profile
+                    <Link to="/profile" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted" onClick={() => setShowDropdown(false)}>
+                      <User className="h-4 w-4" />
+                      <span>My Profile</span>
                     </Link>
-                    <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-muted">
-                      Logout
+                    <Link to="/my-bids" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted" onClick={() => setShowDropdown(false)}>
+                      <Gavel className="h-4 w-4" />
+                      <span>My Bids</span>
+                    </Link>
+                    <Link to="/my-listings" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted" onClick={() => setShowDropdown(false)}>
+                      <Tag className="h-4 w-4" />
+                      <span>My Listings</span>
+                    </Link>
+                  </div>
+                  <div className="border-t border-border py-2">
+                    <button onClick={handleLogout} className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-muted">
+                      <LogOut className="h-4 w-4" />
+                      <span>Logout</span>
                     </button>
                   </div>
                 </div>
@@ -65,8 +106,10 @@ export function Navbar() {
             </div>
           ) : (
             <>
-              <Link to="/login" className="text-sm font-medium text-foreground hover:text-primary transition-colors px-3 py-2">Log In</Link>
-              <Link to="/register" className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-teal-600 shadow-lg hover:shadow-primary/25 transition-all">
+              <Link to="/login" className="text-sm font-medium text-foreground hover:text-primary px-4 py-2">
+                Log In
+              </Link>
+              <Link to="/register" className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-teal-600 shadow-lg transition-all">
                 Register
               </Link>
             </>
@@ -80,20 +123,22 @@ export function Navbar() {
 
       {open && (
         <div className="border-t border-border bg-background px-6 py-4 md:hidden">
-          <nav className="flex flex-col gap-3">
-            <Link to="/auctions" className="text-sm font-medium text-muted-foreground">Browse Auctions</Link>
-            <Link to="/sell" className="text-sm font-medium text-muted-foreground">Sell a Cycle</Link>
-            <a href="/#how-it-works" className="text-sm font-medium text-muted-foreground">How It Works</a>
-            <hr className="border-border" />
+          <nav className="flex flex-col gap-1">
+            <Link to="/auctions" className="px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-muted rounded-lg">Auctions</Link>
+            <Link to="/sell" className="px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-muted rounded-lg">Sell</Link>
+            <a href="/#how-it-works" className="px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-muted rounded-lg">How It Works</a>
+            <hr className="my-2 border-border" />
             {isAuthenticated ? (
               <>
-                <Link to="/profile" className="text-sm font-medium text-foreground">My Profile</Link>
-                <button onClick={handleLogout} className="text-sm font-medium text-red-500">Logout</button>
+                <Link to="/profile" className="px-4 py-3 text-sm font-medium text-foreground hover:bg-muted rounded-lg">My Profile</Link>
+                <Link to="/my-bids" className="px-4 py-3 text-sm font-medium text-foreground hover:bg-muted rounded-lg">My Bids</Link>
+                <Link to="/my-listings" className="px-4 py-3 text-sm font-medium text-foreground hover:bg-muted rounded-lg">My Listings</Link>
+                <button onClick={handleLogout} className="text-left px-4 py-3 text-sm font-medium text-red-500 hover:bg-muted rounded-lg">Logout</button>
               </>
             ) : (
               <>
-                <Link to="/login" className="text-sm font-medium text-foreground">Log In</Link>
-                <Link to="/register" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Register</Link>
+                <Link to="/login" className="px-4 py-3 text-sm font-medium text-foreground hover:bg-muted rounded-lg">Log In</Link>
+                <Link to="/register" className="px-4 py-3 text-sm font-semibold text-primary-foreground bg-primary rounded-lg text-center">Register</Link>
               </>
             )}
           </nav>

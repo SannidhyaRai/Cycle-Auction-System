@@ -4,11 +4,45 @@ import cors from "cors";
 import { pool } from "./db.js";
 import { generateToken, authMiddleware, AuthRequest } from "./auth.js";
 import bcrypt from "bcryptjs";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 
 dotenv.config();
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Serve uploaded files
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadDir = path.join(process.cwd(), 'uploads');
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const ext = path.extname(file.originalname);
+    cb(null, `cycle-${uniqueSuffix}${ext}`);
+  }
+});
+
+const upload = multer({ 
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only images are allowed'));
+    }
+  }
+});
 
 const port = Number(process.env.PORT || 4000);
 
@@ -37,6 +71,7 @@ const auctionToResponse = (row: any) => {
     watching: 10 + (Number(row.auction_id) % 6) * 8,
     description: row.description ?? "No description available.",
     endingSoon: remainingMs < 3600000,
+    image: row.photo ? `/uploads/${String(row.photo).replace('/uploads/', '')}` : "https://images.unsplash.com/photo-1571068316344-75bc76f77890?w=800&auto=format&fit=crop",
     specs: {
       frame: row.frame_size ?? "Standard",
       gears: row.gear_count ?? "Unknown",
@@ -78,7 +113,29 @@ app.get("/api/auctions", async (req, res) => {
       + 'GROUP BY a.auction_id',
     );
 
-    res.json({ auctions: (rows as any[]).map(auctionToResponse) });
+    const auctions = await Promise.all((rows as any[]).map(async (row) => {
+      const auction = auctionToResponse(row);
+      try {
+        const cycleId = row.cycleId || row["Cycle ID"];
+        const [photos] = await pool.query(
+          "SELECT photo_url FROM Cycle_Photos WHERE `Cycle_Cycle ID` = ? ORDER BY photo_id LIMIT 1",
+          [cycleId]
+        );
+        if (photos && (photos as any[]).length > 0) {
+          const photoUrl = (photos as any[])[0].photo_url;
+          auction.photo = photoUrl;
+          auction.image = `http://localhost:4000/uploads/${String(photoUrl).replace('/uploads/', '')}`;
+        } else {
+          auction.image = "https://images.unsplash.com/photo-1571068316344-75bc76f77890?w=800";
+        }
+      } catch (photoErr) {
+        console.error("[AUCTIONS] Photo query error:", photoErr);
+        auction.image = "https://images.unsplash.com/photo-1571068316344-75bc76f77890?w=800";
+      }
+      return auction;
+    }));
+
+    res.json({ auctions });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Unable to fetch auctions" });
@@ -103,6 +160,18 @@ app.get("/api/auctions/:id", async (req, res) => {
     }
 
     const auction = auctionToResponse((rows as any[])[0]);
+    
+    try {
+      const [photos] = await pool.query(
+        "SELECT photo_url FROM Cycle_Photos WHERE `Cycle_Cycle ID` = ? ORDER BY photo_id",
+        [auction.cycleId]
+      );
+      auction.photos = (photos as any[]).map(p => p.photo_url);
+    } catch (photoErr) {
+      console.error("[AUCTION-DETAIL] Photo query error:", photoErr);
+      auction.photos = [];
+    }
+
     const [bids] = await pool.query(
       'SELECT b.amount, b.bid_time, p.Name AS bidderName '
       + 'FROM Bids b '
@@ -120,11 +189,12 @@ app.get("/api/auctions/:id", async (req, res) => {
   }
 });
 
-app.post("/api/auctions/:id/bids", async (req, res) => {
-  const { amount, personId } = req.body;
+app.post("/api/auctions/:id/bids", authMiddleware, async (req: AuthRequest, res: Response) => {
+  const personId = req.userId;
   const auctionId = Number(req.params.id);
+  const { amount } = req.body;
 
-  if (!amount || !personId) {
+  if (!amount) {
     return res.status(400).json({ message: "personId and amount are required" });
   }
 
@@ -301,6 +371,90 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
+app.post("/api/upload", authMiddleware, upload.single("photo"), async (req: AuthRequest, res: Response) => {
+  console.log("[UPLOAD] Request received, user:", req.userId);
+  
+  if (!req.file) {
+    return res.status(400).json({ message: "No file uploaded" });
+  }
+
+  const filename = req.file.filename;
+  const url = `/uploads/${filename}`;
+  
+  console.log("[UPLOAD] File saved:", filename);
+  
+  res.json({
+    success: true,
+    url,
+    filename,
+  });
+});
+
+app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (req: AuthRequest, res: Response) => {
+  const personId = req.userId;
+  console.log("[LIST-CYCLE] Request received, user:", personId);
+
+  const { title, brand, model, year, category, condition, color, wheel, gears, brakes, weight, description, basePrice, duration } = req.body;
+  const photoUrls = req.files ? (req.files as Express.Multer.File[]).map(f => `/uploads/${f.filename}`) : [];
+
+  if (!title || !brand || !year || !category || !condition || !basePrice) {
+    return res.status(400).json({ message: "Missing required fields" });
+  }
+
+  if (photoUrls.length === 0) {
+    return res.status(400).json({ message: "At least one photo required" });
+  }
+
+  console.log("[LIST-CYCLE] Data:", { title, brand, category, condition, basePrice, photos: photoUrls.length });
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const [cycleResult] = await connection.query(
+      "INSERT INTO Cycle (Brand, Model, Age, Colour, gear_count, break_type, frame_size, description, `Person_Persson id`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [brand, model || null, year !== "Older" ? parseInt(year) : null, color || null, gears || null, brakes || null, wheel || null, description || null, personId]
+    );
+
+    const cycleId = (cycleResult as any).insertId;
+    console.log("[LIST-CYCLE] Cycle created, id:", cycleId);
+
+    for (const url of photoUrls) {
+      await connection.query(
+        "INSERT INTO Cycle_Photos (`Cycle_Cycle ID`, photo_url) VALUES (?, ?)",
+        [cycleId, url]
+      );
+    }
+    console.log("[LIST-CYCLE] Photos linked:", photoUrls.length);
+
+    const now = new Date();
+    const endTime = new Date(now.getTime() + parseInt(duration || "24") * 60 * 60 * 1000);
+
+    const [auctionResult] = await connection.query(
+      "INSERT INTO Auction (Start_time, end_time, current_bid, min_bid, `Cycle_Cycle ID`) VALUES (?, ?, ?, ?, ?)",
+      [now, endTime, basePrice, basePrice, cycleId]
+    );
+
+    const auctionId = (auctionResult as any).insertId;
+    console.log("[LIST-CYCLE] Auction created, id:", auctionId);
+
+    await connection.commit();
+
+    res.json({
+      success: true,
+      auctionId,
+      cycleId,
+      message: "Listing published successfully"
+    });
+  } catch (error) {
+    await connection.rollback();
+    console.error("[LIST-CYCLE] Error:", error);
+    res.status(500).json({ message: "Failed to create listing" });
+  } finally {
+    connection.release();
+  }
+});
+
 app.get("/api/profile", authMiddleware, async (req: AuthRequest, res: Response) => {
   const personId = req.userId;
 
@@ -337,6 +491,87 @@ app.get("/api/profile", authMiddleware, async (req: AuthRequest, res: Response) 
   } catch (error) {
     console.error("[PROFILE] Error:", error);
     res.status(500).json({ message: "Failed to fetch profile" });
+  }
+});
+
+app.get("/api/my-bids", authMiddleware, async (req: AuthRequest, res: Response) => {
+  const personId = req.userId;
+  console.log("[MY-BIDS] Fetching bids for personId:", personId);
+
+  try {
+    const query = `
+      SELECT b.bid_id, b.amount, b.bid_time, a.auction_id, a.current_bid, a.end_time,
+             c.Brand, c.Model, c.Age, p.Name AS sellerName
+      FROM Bids b
+      JOIN Auction a ON b.Auction_auction_id = a.auction_id
+      JOIN Cycle c ON a.Cycle_Cycle ID = c.Cycle ID
+      JOIN Person p ON c.Person_Persson id = p.Persson id
+      WHERE b.Person_Persson id = ?
+      ORDER BY b.bid_time DESC`;
+    console.log("[MY-BIDS] Query:", query);
+    
+    const [rows] = await pool.query(query, [personId]);
+    console.log("[MY-BIDS] Found:", (rows as any[]).length, "bids");
+
+    const bids = (rows as any[]).map(row => ({
+      bidId: row.bid_id,
+      amount: Number(row.amount),
+      bidTime: new Date(row.bid_time).toLocaleString(),
+      auctionId: row.auction_id,
+      currentBid: Number(row.current_bid),
+      endTime: new Date(row.end_time).toLocaleString(),
+      cycleTitle: `${row.Brand} ${row.Model}`.trim(),
+      cycleAge: row.Age,
+      sellerName: row.sellerName,
+      isWinning: Number(row.amount) === Number(row.current_bid)
+    }));
+
+    res.json({ bids, count: bids.length });
+  } catch (error) {
+    console.error("[MY-BIDS] Error:", error);
+    res.status(500).json({ message: "Failed to fetch bids" });
+  }
+});
+
+app.get("/api/my-listings", authMiddleware, async (req: AuthRequest, res: Response) => {
+  const personId = req.userId;
+  console.log("[MY-LISTINGS] Fetching listings for personId:", personId);
+
+  try {
+    const query = `
+      SELECT c.Cycle ID, c.Brand, c.Model, c.Age, c.Colour, c.description,
+             a.auction_id, a.current_bid, a.min_bid, a.end_time, a.Start_time,
+             COUNT(b.bid_id) AS bidCount
+      FROM Cycle c
+      LEFT JOIN Auction a ON c.Cycle ID = a.Cycle_Cycle ID
+      LEFT JOIN Bids b ON b.Auction_auction_id = a.auction_id
+      WHERE c.Person_Persson id = ?
+      GROUP BY c.Cycle ID, a.auction_id
+      ORDER BY a.Start_time DESC`;
+    console.log("[MY-LISTINGS] Query:", query);
+    
+    const [rows] = await pool.query(query, [personId]);
+    console.log("[MY-LISTINGS] Found:", (rows as any[]).length, "listings");
+
+    const listings = (rows as any[]).map(row => ({
+      cycleId: row["Cycle ID"],
+      brand: row.Brand,
+      model: row.Model,
+      age: row.Age,
+      colour: row.Colour,
+      description: row.description,
+      auctionId: row.auction_id || null,
+      currentBid: Number(row.current_bid || 0),
+      minBid: Number(row.min_bid || 0),
+      endTime: row.end_time ? new Date(row.end_time).toLocaleString() : null,
+      bidCount: Number(row.bidCount || 0),
+      hasAuction: !!row.auction_id
+    }));
+
+    res.json({ listings, count: listings.length });
+  } catch (error) {
+    console.error("[MY-LISTINGS] Error:", error);
+    res.status(500).json({ message: "Failed to fetch listings" });
   }
 });
 

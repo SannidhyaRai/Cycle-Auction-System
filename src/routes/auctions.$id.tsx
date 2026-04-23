@@ -1,15 +1,22 @@
+"use client";
+
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
 import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auctions/$id")({
   component: AuctionDetail,
   loader: async ({ params }) => {
-    const res = await fetch(`/api/auctions/${params.id}`);
-    if (!res.ok) throw notFound();
-    return res.json();
+    try {
+      const res = await fetch(`http://localhost:4000/api/auctions/${params.id}`);
+      if (!res.ok) throw new Error("Auction not found");
+      return await res.json();
+    } catch (error) {
+      console.error("[AUCTION-DETAIL] Error:", error);
+      throw new Error("Failed to load auction");
+    }
   },
   head: ({ loaderData }) => ({
     meta: loaderData?.auction
@@ -23,7 +30,6 @@ export const Route = createFileRoute("/auctions/$id")({
   }),
   notFoundComponent: () => (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
       <div className="flex-1 flex items-center justify-center px-6 pt-20">
         <div className="text-center">
           <h1 className="font-heading text-3xl font-bold">Auction not found</h1>
@@ -43,6 +49,8 @@ export const Route = createFileRoute("/auctions/$id")({
 });
 
 function AuctionDetail() {
+  const params = Route.useParams();
+  console.log(">>> AuctionDetail component rendered, id:", params.id);
   const { auction, bidders: initialBidders } = Route.useLoaderData();
   const [currentBid, setCurrentBid] = useState(auction.currentBid);
   const [bidsCount, setBidsCount] = useState(auction.bids);
@@ -54,16 +62,22 @@ function AuctionDetail() {
   const quickBids = [minNext, currentBid + 300, currentBid + 600, currentBid + 1100];
 
   const placeBid = async () => {
+    const token = localStorage.getItem("cyclehub_token");
+    if (!token) return toast.error("Please login to bid");
+
     const amount = Number(bid);
     if (!bid || isNaN(amount)) return toast.error("Enter a valid bid amount");
     if (amount < minNext) return toast.error(`Bid must be at least ₹${minNext.toLocaleString()}`);
 
     setLoading(true);
     try {
-      const res = await fetch(`/api/auctions/${auction.id}/bids`, {
+      const res = await fetch(`http://localhost:4000/api/auctions/${auction.id}/bids`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount, personId: 1 }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ amount }),
       });
 
       if (!res.ok) {
@@ -86,8 +100,6 @@ function AuctionDetail() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar />
-
       <div className="pt-24 pb-16 px-6">
         <div className="mx-auto max-w-7xl">
           <Link
@@ -98,6 +110,7 @@ function AuctionDetail() {
           </Link>
 
           <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+            {/* Left column */}
             <div>
               <div className="overflow-hidden rounded-2xl border border-border bg-card">
                 <img
@@ -124,41 +137,25 @@ function AuctionDetail() {
                   {auction.description}
                 </p>
 
-                <h2 className="mt-10 font-heading text-xl font-bold">
-                  Specifications
-                </h2>
+                <h2 className="mt-10 font-heading text-xl font-bold">Specifications</h2>
 
                 <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
-                  {(Object.entries(auction.specs) as [string, string][]).map(
-                    ([k, v]) => (
-                      <div
-                        key={k}
-                        className="rounded-xl border border-border bg-card p-4"
-                      >
-                        <dt className="text-xs uppercase text-muted-foreground">
-                          {k}
-                        </dt>
-                        <dd className="mt-1 font-semibold text-foreground">
-                          {v}
-                        </dd>
-                      </div>
-                    )
-                  )}
+                  {(Object.entries(auction.specs) as [string, string][]).map(([k, v]) => (
+                    <div key={k} className="rounded-xl border border-border bg-card p-4">
+                      <dt className="text-xs uppercase text-muted-foreground">{k}</dt>
+                      <dd className="mt-1 font-semibold text-foreground">{v}</dd>
+                    </div>
+                  ))}
                 </dl>
 
-                <h2 className="mt-10 font-heading text-xl font-bold">
-                  About the Seller
-                </h2>
+                <h2 className="mt-10 font-heading text-xl font-bold">About the Seller</h2>
 
                 <div className="mt-4 flex items-center gap-4 rounded-xl border border-border bg-card p-5">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">
                     {auction.sellerInitial}
                   </div>
-
                   <div className="flex-1">
-                    <p className="font-semibold text-foreground">
-                      {auction.seller}
-                    </p>
+                    <p className="font-semibold text-foreground">{auction.seller}</p>
                     <p className="text-xs text-muted-foreground">
                       SNU Verified · ⭐ 4.9 · 3 successful sales
                     </p>
@@ -167,6 +164,7 @@ function AuctionDetail() {
               </div>
             </div>
 
+            {/* Right column */}
             <aside className="lg:sticky lg:top-24 lg:self-start space-y-6">
               <div className="rounded-2xl border border-border bg-card p-6 shadow-lg shadow-foreground/5">
                 <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -174,33 +172,24 @@ function AuctionDetail() {
                 </p>
 
                 <div className="mt-3 flex gap-2">
-                  {[["01", "HRS"], ["30", "MIN"], ["00", "SEC"]].map(
-                    ([n, l]) => (
-                      <div
-                        key={l}
-                        className="flex-1 rounded-lg bg-foreground px-3 py-2 text-center"
-                      >
-                        <div className="font-heading text-2xl font-bold text-background">
-                          {n}
-                        </div>
-                        <div className="text-[10px] font-semibold text-background/70">
-                          {l}
-                        </div>
-                      </div>
-                    )
-                  )}
+                  {[["01", "HRS"], ["30", "MIN"], ["00", "SEC"]].map(([n, l]) => (
+                    <div
+                      key={l}
+                      className="flex-1 rounded-lg bg-foreground px-3 py-2 text-center"
+                    >
+                      <div className="font-heading text-2xl font-bold text-background">{n}</div>
+                      <div className="text-[10px] font-semibold text-background/70">{l}</div>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="mt-6">
-                  <p className="text-xs text-muted-foreground">
-                    Current Highest Bid
-                  </p>
+                  <p className="text-xs text-muted-foreground">Current Highest Bid</p>
                   <p className="font-heading text-4xl font-bold text-amber">
                     ₹{currentBid.toLocaleString()}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {bidsCount} bids · Base: ₹
-                    {auction.baseBid.toLocaleString()}
+                    {bidsCount} bids · Base: ₹{auction.baseBid.toLocaleString()}
                   </p>
                 </div>
 
@@ -208,7 +197,6 @@ function AuctionDetail() {
                   <p className="text-sm font-semibold text-foreground mb-2">
                     Quick bids · min ₹{minNext.toLocaleString()}
                   </p>
-
                   <div className="grid grid-cols-2 gap-2">
                     {quickBids.map((b) => (
                       <button
@@ -248,9 +236,7 @@ function AuctionDetail() {
 
                 <div className="mt-6 rounded-lg border border-border bg-background p-4">
                   <div className="mb-4 flex items-center justify-between">
-                    <p className="text-sm font-semibold text-foreground">
-                      Recent bidders
-                    </p>
+                    <p className="text-sm font-semibold text-foreground">Recent bidders</p>
                     <span className="text-xs uppercase tracking-widest text-muted-foreground">
                       Latest
                     </span>
@@ -264,12 +250,8 @@ function AuctionDetail() {
                           className="flex items-center justify-between rounded-lg border border-border bg-card p-3"
                         >
                           <div>
-                            <p className="font-semibold text-foreground text-sm">
-                              {bidEntry.name}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {bidEntry.time}
-                            </p>
+                            <p className="font-semibold text-foreground text-sm">{bidEntry.name}</p>
+                            <p className="text-xs text-muted-foreground">{bidEntry.time}</p>
                           </div>
                           <p className="text-sm font-bold text-amber">
                             ₹{bidEntry.amount.toLocaleString()}
@@ -278,9 +260,7 @@ function AuctionDetail() {
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-sm text-muted-foreground">
-                      No bids yet. Be the first!
-                    </p>
+                    <p className="text-sm text-muted-foreground">No bids yet. Be the first!</p>
                   )}
                 </div>
 
@@ -294,15 +274,13 @@ function AuctionDetail() {
 
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-primary" /> SNU verified
-                  seller
+                  <ShieldCheck className="h-4 w-4 text-primary" /> SNU verified seller
                 </li>
                 <li className="flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-primary" /> Campus-only exchange
                 </li>
                 <li className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-primary" /> Secure payment
-                  gateway
+                  <CreditCard className="h-4 w-4 text-primary" /> Secure payment gateway
                 </li>
               </ul>
             </aside>

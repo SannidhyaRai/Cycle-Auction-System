@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
-import { Bike, Check, ArrowRight, MapPin, ArrowLeft, ImagePlus } from "lucide-react";
+import { Bike, Check, ArrowRight, MapPin, ArrowLeft, ImagePlus, X } from "lucide-react";
 import { useState, useRef } from "react";
 import { toast } from "sonner";
 
@@ -67,7 +67,6 @@ function SellPage() {
   const payout = base - fee;
 
   const handlePublish = async () => {
-    // Light validation
     if (!form.title || !form.brand || !form.year || !form.category || !form.condition) {
       toast.error("Please complete cycle details");
       setStep(0);
@@ -89,10 +88,50 @@ function SellPage() {
       return;
     }
     setSubmitting(true);
-    await new Promise((r) => setTimeout(r, 700));
-    toast.success("Listing published! It's now live for SNU students to bid.");
-    setSubmitting(false);
-    navigate({ to: "/auctions" });
+
+    try {
+      const formData = new FormData();
+      formData.append("title", form.title);
+      formData.append("brand", form.brand);
+      formData.append("model", form.model);
+      formData.append("year", form.year);
+      formData.append("category", form.category);
+      formData.append("condition", form.condition);
+      formData.append("color", form.color);
+      formData.append("wheel", form.wheel);
+      formData.append("gears", form.gears);
+      formData.append("brakes", form.brakes);
+      formData.append("weight", form.weight);
+      formData.append("description", form.description);
+      formData.append("basePrice", form.basePrice);
+      formData.append("duration", form.duration);
+
+      for (const p of photos) {
+        const res = await fetch(p.url);
+        const blob = await res.blob();
+        const file = new File([blob], p.name, { type: blob.type });
+        formData.append("photos", file);
+      }
+
+      const token = localStorage.getItem("cyclehub_token");
+      const res = await fetch("http://localhost:4000/api/list-cycle", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}` },
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to publish listing");
+      }
+
+      toast.success("Listing published! It's now live for SNU students to bid.");
+      navigate({ to: "/auctions" });
+    } catch (err: any) {
+      toast.error(err.message || "Failed to publish listing");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

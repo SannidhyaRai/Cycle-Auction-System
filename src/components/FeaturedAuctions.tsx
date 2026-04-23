@@ -1,21 +1,48 @@
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
-import { Clock, User } from "lucide-react";
-import { auctions as allAuctions } from "@/data/auctions";
-
-const auctions = allAuctions.slice(0, 3).map((a) => ({
-  id: a.id,
-  image: a.image,
-  title: a.title,
-  seller: a.seller,
-  sellerInitial: a.sellerInitial,
-  condition: a.condition,
-  timeLeft: a.timeLeft,
-  currentBid: `₹${a.currentBid.toLocaleString()}`,
-  bids: a.bids,
-}));
+import { Clock } from "lucide-react";
+import { useEffect, useState } from "react";
 
 export function FeaturedAuctions() {
+  const [auctions, setAuctions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("http://localhost:4000/api/auctions")
+      .then(res => res.json())
+      .then(data => {
+        console.log("[FeaturedAuctions] API response:", data);
+        setAuctions((data.auctions || []).slice(0, 3).map((a: any) => ({
+          id: a.id,
+          image: a.image,
+          title: a.title,
+          seller: a.seller,
+          sellerInitial: a.sellerInitial,
+          condition: a.condition,
+          timeLeft: a.timeLeft,
+          currentBid: `₹${a.currentBid.toLocaleString()}`,
+          bids: a.bids,
+        })));
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <section className="py-20 px-6 bg-gradient-to-b from-background to-muted/30">
+        <div className="mx-auto max-w-7xl">
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="h-80 rounded-2xl bg-muted animate-pulse" />
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (auctions.length === 0) return null;
   return (
     <section className="py-20 px-6 bg-gradient-to-b from-background to-muted/30">
       <div className="mx-auto max-w-7xl">
@@ -41,21 +68,18 @@ export function FeaturedAuctions() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: i * 0.1 }}
+              onClick={() => window.location.replace(`/auctions/${auction.id}`)}
+              className="group cursor-pointer overflow-hidden rounded-2xl border border-border bg-card shadow-md transition-all duration-300 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1"
             >
-              <Link
-                to="/auctions/$id"
-                params={{ id: auction.id }}
-                className="group block overflow-hidden rounded-2xl border border-border bg-card shadow-md transition-all duration-300 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1"
-              >
-                <div className="relative overflow-hidden bg-muted">
-                  <img
-                    src={auction.image}
-                    alt={auction.title}
-                    loading="lazy"
-                    width={640}
-                    height={512}
-                    className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
+              <div className="relative overflow-hidden bg-muted">
+                <img
+                  src={auction.image}
+                  alt={auction.title}
+                  loading="lazy"
+                  width={640}
+                  height={512}
+                  className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                   <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${
                     auction.condition === "New"
@@ -96,7 +120,6 @@ export function FeaturedAuctions() {
                     </span>
                   </div>
                 </div>
-              </Link>
             </motion.div>
           ))}
         </div>
