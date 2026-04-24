@@ -47,6 +47,15 @@ const upload = multer({
 const port = Number(process.env.PORT || 4000);
 const ACTIVE_COMPLAINT_STATUSES = ["OPEN", "UNDER_REVIEW"];
 const PUBLIC_BACKEND_URL = (process.env.PUBLIC_BACKEND_URL || `http://localhost:${port}`).replace(/\/$/, "");
+const MIN_BID_INCREMENT = 100;
+
+const toPublicUploadUrl = (photoUrl?: string | null) => {
+  if (!photoUrl) return null;
+  if (/^https?:\/\//i.test(photoUrl)) return photoUrl;
+
+  const filename = String(photoUrl).replace(/^\/?uploads\//, "");
+  return `${PUBLIC_BACKEND_URL}/uploads/${filename}`;
+};
 
 const auctionToResponse = (row: any) => {
   const currentBid = row.current_bid ?? row.min_bid ?? 0;
@@ -78,7 +87,7 @@ const auctionToResponse = (row: any) => {
     endingSoon: !isEnded && remainingMs < 3600000,
     ended: isEnded,
     endedAt: row.ended_at ?? null,
-    image: row.photo ? `/uploads/${String(row.photo).replace('/uploads/', '')}` : "https://images.unsplash.com/photo-1571068316344-75bc76f77890?w=800&auto=format&fit=crop",
+    image: toPublicUploadUrl(row.photo) ?? "https://images.unsplash.com/photo-1571068316344-75bc76f77890?w=800&auto=format&fit=crop",
     specs: {
       frame: row.frame_size ?? "Standard",
       gears: row.gear_count ?? "Unknown",
@@ -187,7 +196,7 @@ app.get("/api/auctions", async (req, res) => {
         if (photos && (photos as any[]).length > 0) {
           const photoUrl = (photos as any[])[0].photo_url;
           (auction as any).photo = photoUrl;
-          (auction as any).image = `${PUBLIC_BACKEND_URL}/uploads/${String(photoUrl).replace('/uploads/', '')}`;
+          (auction as any).image = toPublicUploadUrl(photoUrl);
         } else {
           (auction as any).image = "https://images.unsplash.com/photo-1571068316344-75bc76f77890?w=800";
         }
@@ -230,7 +239,12 @@ app.get("/api/auctions/:id", async (req, res) => {
         "SELECT photo_url FROM cycle_photos WHERE cycle_id = ? ORDER BY photo_id",
         [auction.cycleId]
       );
-      (auction as any).photos = (photos as any[]).map(p => p.photo_url);
+      const photoUrls = (photos as any[]).map(p => p.photo_url);
+      (auction as any).photos = photoUrls.map((photoUrl) => toPublicUploadUrl(photoUrl));
+      if (photoUrls.length > 0) {
+        (auction as any).photo = photoUrls[0];
+        (auction as any).image = toPublicUploadUrl(photoUrls[0]);
+      }
     } catch (photoErr) {
       console.error("[AUCTION-DETAIL] Photo query error:", photoErr);
       (auction as any).photos = [];
@@ -278,18 +292,23 @@ app.post("/api/auctions/:id/bids", authMiddleware, async (req: AuthRequest, res:
       return res.status(400).json({ message: "This auction has already ended" });
     }
 
+    const bidAmount = Number(amount);
     const currentBid = Number(auction.current_bid ?? auction.min_bid ?? 0);
-    const minRequired = Math.max(Math.ceil(currentBid) + 100, Number(auction.min_bid ?? 0));
+    const minRequired = Math.max(Math.ceil(currentBid + MIN_BID_INCREMENT), Number(auction.min_bid ?? 0));
 
-    if (Number(amount) < minRequired) {
+    if (!Number.isInteger(bidAmount)) {
+      return res.status(400).json({ message: "Bid must be a whole INR amount" });
+    }
+
+    if (bidAmount < minRequired) {
       return res.status(400).json({ message: `Bid must be at least ₹${minRequired.toLocaleString()}` });
     }
 
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      await connection.query('INSERT INTO bids (amount, bidder_id, auction_id) VALUES (?, ?, ?)', [amount, personId, auctionId]);
-      await connection.query('UPDATE auction SET current_bid = ? WHERE auction_id = ?', [amount, auctionId]);
+      await connection.query('INSERT INTO bids (amount, bidder_id, auction_id) VALUES (?, ?, ?)', [bidAmount, personId, auctionId]);
+      await connection.query('UPDATE auction SET current_bid = ? WHERE auction_id = ?', [bidAmount, auctionId]);
       await connection.commit();
     } catch (error) {
       await connection.rollback();
@@ -298,7 +317,7 @@ app.post("/api/auctions/:id/bids", authMiddleware, async (req: AuthRequest, res:
       connection.release();
     }
 
-    res.json({ success: true, currentBid: Number(amount), bid: { name: "You", amount: Number(amount), time: "Just now" } });
+    res.json({ success: true, currentBid: bidAmount, bid: { name: "You", amount: bidAmount, time: "Just now" } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Unable to place bid" });
@@ -744,7 +763,7 @@ app.post("/api/admin/auctions/:id/end", authMiddleware, adminMiddleware, async (
       Number(auction.sellerId),
       "Auction ended",
       winner
-        ? `${auctionTitle} ended at Rs ${Number(winner.amount).toLocaleString()}. Winner: ${winner.name}.`
+        ? `${auctionTitle} ended at ₹${Number(winner.amount).toLocaleString()}. Winner: ${winner.name}.`
         : `${auctionTitle} ended with no bids.`,
       "AUCTION_ENDED_SELLER",
       auctionId,
@@ -755,7 +774,7 @@ app.post("/api/admin/auctions/:id/end", authMiddleware, adminMiddleware, async (
       await createNotification(
         winnerId,
         "You won an auction",
-        `You won ${auctionTitle} with a bid of Rs ${Number(winner.amount).toLocaleString()}. Payment flow will be enabled next.`,
+        `You won ${auctionTitle} with a bid of ₹${Number(winner.amount).toLocaleString()}. Payment flow will be enabled next.`,
         "AUCTION_WON",
         auctionId,
         null,
@@ -976,3 +995,4 @@ app.get("/api/my-listings", authMiddleware, async (req: AuthRequest, res: Respon
 app.listen(port, () => {
   console.log(`Backend API running at http://localhost:${port}`);
 });
+
