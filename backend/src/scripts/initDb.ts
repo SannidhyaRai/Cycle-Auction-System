@@ -22,10 +22,18 @@ async function runSQLFile(filePath: string) {
       try {
         await connection.query(statement);
       } catch (err: any) {
-        // Some statements might fail intentionally (e.g. adding a column that already exists)
-        // We log the error but optionally continue so that subsequent statements run
-        console.warn(`[WARNING] Query failed: ${err.message}`);
-        console.warn(`Query snippet: ${statement.substring(0, 50).replace(/\n/g, ' ')}...`);
+        const message = String(err?.message || "");
+        const isExpectedDuplicate =
+          message.includes("Duplicate column name")
+          || message.includes("Duplicate key name")
+          || message.includes("Duplicate foreign key constraint name");
+
+        if (isExpectedDuplicate) {
+          console.log(`[INFO] Skipped existing change: ${message}`);
+        } else {
+          console.warn(`[WARNING] Query failed: ${message}`);
+          console.warn(`Query snippet: ${statement.substring(0, 50).replace(/\n/g, ' ')}...`);
+        }
       }
     }
     console.log(`✅ Successfully executed ${path.basename(filePath)}`);

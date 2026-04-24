@@ -12,11 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SellRouteImport } from './routes/sell'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MyListingsRouteImport } from './routes/my-listings'
 import { Route as MyBidsRouteImport } from './routes/my-bids'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuctionsRouteImport } from './routes/auctions'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuctionsIndexRouteImport } from './routes/auctions.index'
 import { Route as AuctionsIdRouteImport } from './routes/auctions.$id'
 
 const SellRoute = SellRouteImport.update({
@@ -32,6 +35,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MyListingsRoute = MyListingsRouteImport.update({
@@ -54,10 +62,20 @@ const AuctionsRoute = AuctionsRouteImport.update({
   path: '/auctions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuctionsIndexRoute = AuctionsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuctionsRoute,
 } as any)
 const AuctionsIdRoute = AuctionsIdRouteImport.update({
   id: '/$id',
@@ -67,80 +85,98 @@ const AuctionsIdRoute = AuctionsIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/auctions': typeof AuctionsRouteWithChildren
   '/login': typeof LoginRoute
   '/my-bids': typeof MyBidsRoute
   '/my-listings': typeof MyListingsRoute
+  '/notifications': typeof NotificationsRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/sell': typeof SellRoute
   '/auctions/$id': typeof AuctionsIdRoute
+  '/auctions/': typeof AuctionsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/auctions': typeof AuctionsRouteWithChildren
+  '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
   '/my-bids': typeof MyBidsRoute
   '/my-listings': typeof MyListingsRoute
+  '/notifications': typeof NotificationsRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/sell': typeof SellRoute
   '/auctions/$id': typeof AuctionsIdRoute
+  '/auctions': typeof AuctionsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/auctions': typeof AuctionsRouteWithChildren
   '/login': typeof LoginRoute
   '/my-bids': typeof MyBidsRoute
   '/my-listings': typeof MyListingsRoute
+  '/notifications': typeof NotificationsRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/sell': typeof SellRoute
   '/auctions/$id': typeof AuctionsIdRoute
+  '/auctions/': typeof AuctionsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/auctions'
     | '/login'
     | '/my-bids'
     | '/my-listings'
+    | '/notifications'
     | '/profile'
     | '/register'
     | '/sell'
     | '/auctions/$id'
+    | '/auctions/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/auctions'
+    | '/admin'
     | '/login'
     | '/my-bids'
     | '/my-listings'
+    | '/notifications'
     | '/profile'
     | '/register'
     | '/sell'
     | '/auctions/$id'
+    | '/auctions'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/auctions'
     | '/login'
     | '/my-bids'
     | '/my-listings'
+    | '/notifications'
     | '/profile'
     | '/register'
     | '/sell'
     | '/auctions/$id'
+    | '/auctions/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   AuctionsRoute: typeof AuctionsRouteWithChildren
   LoginRoute: typeof LoginRoute
   MyBidsRoute: typeof MyBidsRoute
   MyListingsRoute: typeof MyListingsRoute
+  NotificationsRoute: typeof NotificationsRoute
   ProfileRoute: typeof ProfileRoute
   RegisterRoute: typeof RegisterRoute
   SellRoute: typeof SellRoute
@@ -167,6 +203,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/my-listings': {
@@ -197,12 +240,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuctionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/auctions/': {
+      id: '/auctions/'
+      path: '/'
+      fullPath: '/auctions/'
+      preLoaderRoute: typeof AuctionsIndexRouteImport
+      parentRoute: typeof AuctionsRoute
     }
     '/auctions/$id': {
       id: '/auctions/$id'
@@ -216,10 +273,12 @@ declare module '@tanstack/react-router' {
 
 interface AuctionsRouteChildren {
   AuctionsIdRoute: typeof AuctionsIdRoute
+  AuctionsIndexRoute: typeof AuctionsIndexRoute
 }
 
 const AuctionsRouteChildren: AuctionsRouteChildren = {
   AuctionsIdRoute: AuctionsIdRoute,
+  AuctionsIndexRoute: AuctionsIndexRoute,
 }
 
 const AuctionsRouteWithChildren = AuctionsRoute._addFileChildren(
@@ -228,10 +287,12 @@ const AuctionsRouteWithChildren = AuctionsRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   AuctionsRoute: AuctionsRouteWithChildren,
   LoginRoute: LoginRoute,
   MyBidsRoute: MyBidsRoute,
   MyListingsRoute: MyListingsRoute,
+  NotificationsRoute: NotificationsRoute,
   ProfileRoute: ProfileRoute,
   RegisterRoute: RegisterRoute,
   SellRoute: SellRoute,

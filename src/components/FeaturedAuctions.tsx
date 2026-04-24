@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
+import { API_URL } from "@/lib/config";
 import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -8,7 +9,7 @@ export function FeaturedAuctions() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("http://localhost:4000/api/auctions")
+    fetch(`${API_URL}/api/auctions`)
       .then(res => res.json())
       .then(data => {
         console.log("[FeaturedAuctions] API response:", data);
@@ -62,13 +63,10 @@ export function FeaturedAuctions() {
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {auctions.map((auction, i) => (
-            <motion.div
+            <Link
               key={auction.id}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: i * 0.1 }}
-              onClick={() => window.location.replace(`/auctions/${auction.id}`)}
+              to="/auctions/$id"
+              params={{ id: String(auction.id) }}
               className="group cursor-pointer overflow-hidden rounded-2xl border border-border bg-card shadow-md transition-all duration-300 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1"
             >
               <div className="relative overflow-hidden bg-muted">
@@ -120,7 +118,7 @@ export function FeaturedAuctions() {
                     </span>
                   </div>
                 </div>
-            </motion.div>
+            </Link>
           ))}
         </div>
 

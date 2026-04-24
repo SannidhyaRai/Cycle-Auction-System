@@ -50,10 +50,17 @@ CREATE TABLE IF NOT EXISTS `auction` (
   `end_time` datetime NOT NULL,
   `current_bid` decimal(8,2) DEFAULT NULL,
   `min_bid` decimal(8,2) DEFAULT NULL,
+  `ended_at` datetime DEFAULT NULL,
+  `ended_by` int DEFAULT NULL,
+  `winner_id` int DEFAULT NULL,
   `cycle_id` int NOT NULL,
   PRIMARY KEY (`auction_id`),
   KEY `fk_auction_cycle` (`cycle_id`),
-  CONSTRAINT `fk_auction_cycle` FOREIGN KEY (`cycle_id`) REFERENCES `cycle` (`cycle_id`)
+  KEY `fk_auction_ended_by` (`ended_by`),
+  KEY `fk_auction_winner` (`winner_id`),
+  CONSTRAINT `fk_auction_cycle` FOREIGN KEY (`cycle_id`) REFERENCES `cycle` (`cycle_id`),
+  CONSTRAINT `fk_auction_ended_by` FOREIGN KEY (`ended_by`) REFERENCES `person` (`person_id`),
+  CONSTRAINT `fk_auction_winner` FOREIGN KEY (`winner_id`) REFERENCES `person` (`person_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `bids` (
@@ -97,13 +104,18 @@ CREATE TABLE IF NOT EXISTS `complaints` (
   `datetime` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `description` varchar(150) NOT NULL,
   `status` varchar(45) DEFAULT 'OPEN',
+  `admin_response` varchar(255) DEFAULT NULL,
+  `resolved_at` timestamp NULL DEFAULT NULL,
+  `resolved_by` int DEFAULT NULL,
   `auction_id` int NOT NULL,
   `person_id` int NOT NULL,
   PRIMARY KEY (`complaint_id`),
   KEY `fk_complaints_auction` (`auction_id`),
   KEY `fk_complaints_person` (`person_id`),
+  KEY `fk_complaints_resolved_by` (`resolved_by`),
   CONSTRAINT `fk_complaints_auction` FOREIGN KEY (`auction_id`) REFERENCES `auction` (`auction_id`),
-  CONSTRAINT `fk_complaints_person` FOREIGN KEY (`person_id`) REFERENCES `person` (`person_id`)
+  CONSTRAINT `fk_complaints_person` FOREIGN KEY (`person_id`) REFERENCES `person` (`person_id`),
+  CONSTRAINT `fk_complaints_resolved_by` FOREIGN KEY (`resolved_by`) REFERENCES `person` (`person_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `cycle_status_history` (
@@ -113,4 +125,23 @@ CREATE TABLE IF NOT EXISTS `cycle_status_history` (
   PRIMARY KEY (`changed_at`,`cycle_id`),
   KEY `fk_history_cycle` (`cycle_id`),
   CONSTRAINT `fk_history_cycle` FOREIGN KEY (`cycle_id`) REFERENCES `cycle` (`cycle_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `notifications` (
+  `notification_id` int NOT NULL AUTO_INCREMENT,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `title` varchar(120) NOT NULL,
+  `message` varchar(255) NOT NULL,
+  `type` varchar(45) NOT NULL,
+  `is_read` tinyint(1) NOT NULL DEFAULT 0,
+  `person_id` int NOT NULL,
+  `auction_id` int DEFAULT NULL,
+  `complaint_id` int DEFAULT NULL,
+  PRIMARY KEY (`notification_id`),
+  KEY `fk_notifications_person` (`person_id`),
+  KEY `fk_notifications_auction` (`auction_id`),
+  KEY `fk_notifications_complaint` (`complaint_id`),
+  CONSTRAINT `fk_notifications_person` FOREIGN KEY (`person_id`) REFERENCES `person` (`person_id`),
+  CONSTRAINT `fk_notifications_auction` FOREIGN KEY (`auction_id`) REFERENCES `auction` (`auction_id`),
+  CONSTRAINT `fk_notifications_complaint` FOREIGN KEY (`complaint_id`) REFERENCES `complaints` (`complaint_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

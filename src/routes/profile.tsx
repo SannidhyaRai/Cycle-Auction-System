@@ -1,7 +1,7 @@
 "use client";
 
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bike, User, MapPin, BookOpen, GraduationCap, LogOut, Gavel, Tag } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Bike, User, MapPin, BookOpen, GraduationCap, LogOut, Gavel, Tag, Bell } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 
@@ -13,6 +13,7 @@ const TOKEN_KEY = "cyclehub_token";
 const USER_KEY = "cyclehub_user";
 
 function ProfilePage() {
+  const navigate = useNavigate();
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -30,7 +31,7 @@ function ProfilePage() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     toast.success("Logged out!");
-    window.location.href = "/login";
+    navigate({ to: "/login" });
   };
 
   if (loading) {
@@ -102,6 +103,13 @@ function ProfilePage() {
                   <div>
                     <p className="font-medium">List Your Cycle</p>
                     <p className="text-xs text-muted-foreground">Start selling</p>
+                  </div>
+                </Link>
+                <Link to="/notifications" className="flex items-center gap-3 p-4 rounded-xl border border-border hover:bg-muted transition-colors">
+                  <Bell className="h-6 w-6 text-primary" />
+                  <div>
+                    <p className="font-medium">Notifications</p>
+                    <p className="text-xs text-muted-foreground">See admin updates and auction results</p>
                   </div>
                 </Link>
               </div>

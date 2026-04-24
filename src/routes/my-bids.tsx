@@ -3,12 +3,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bike, Gavel, Tag, Clock, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { API_URL } from "@/lib/config";
 
 export const Route = createFileRoute("/my-bids")({
   component: MyBidsPage,
 });
 
-const API_URL = "http://localhost:4000";
 const TOKEN_KEY = "cyclehub_token";
 
 function MyBidsPage() {
@@ -67,7 +67,18 @@ function MyBidsPage() {
                       <h3 className="font-heading text-lg font-bold">{bid.cycleTitle}</h3>
                       <p className="text-sm text-muted-foreground">by {bid.sellerName}</p>
                     </div>
-                    {bid.isWinning ? (
+                    {bid.hasEnded ? (
+                      bid.isWinner ? (
+                        <span className="flex items-center gap-2 px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-medium">
+                          <Trophy className="h-4 w-4" />
+                          Won
+                        </span>
+                      ) : (
+                        <span className="px-3 py-1 rounded-full bg-muted text-muted-foreground text-sm font-medium">
+                          Auction Ended
+                        </span>
+                      )
+                    ) : bid.isWinning ? (
                       <span className="flex items-center gap-2 px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-medium">
                         <Trophy className="h-4 w-4" />
                         Winning
@@ -92,6 +103,11 @@ function MyBidsPage() {
                       <p className="font-bold text-sm">{bid.endTime}</p>
                     </div>
                   </div>
+                  {bid.hasEnded && (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      {bid.isWinner ? "You won this auction. Payment collection will be added next." : "This auction has ended."}
+                    </p>
+                  )}
                 </div>
               </Link>
             ))}

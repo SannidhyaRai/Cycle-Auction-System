@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { API_URL } from "./config";
 
 interface User {
   id: number;
@@ -8,11 +9,13 @@ interface User {
   branch: string;
   year: string;
   hostel?: string;
+  role?: string;
+  isAdmin?: boolean;
 }
 
 const TOKEN_KEY = "cyclehub_token";
 const USER_KEY = "cyclehub_user";
-const API_URL = "http://localhost:4000";
+
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);

@@ -1,7 +1,8 @@
 "use client";
 
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
+import { API_URL } from "@/lib/config";
 import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/auctions/$id")({
   component: AuctionDetail,
   loader: async ({ params }) => {
     try {
-      const res = await fetch(`http://localhost:4000/api/auctions/${params.id}`);
+      const res = await fetch(`${API_URL}/api/auctions/${params.id}`);
       if (!res.ok) throw new Error("Auction not found");
       return await res.json();
     } catch (error) {
@@ -21,12 +22,12 @@ export const Route = createFileRoute("/auctions/$id")({
   head: ({ loaderData }) => ({
     meta: loaderData?.auction
       ? [
-          { title: `${loaderData.auction.title} — CycleHub SNU` },
+          { title: `${loaderData.auction.title} - CycleHub SNU` },
           { name: "description", content: loaderData.auction.description },
           { property: "og:title", content: loaderData.auction.title },
           { property: "og:description", content: loaderData.auction.description },
         ]
-      : [{ title: "Auction — CycleHub SNU" }],
+      : [{ title: "Auction - CycleHub SNU" }],
   }),
   notFoundComponent: () => (
     <div className="min-h-screen flex flex-col">
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/auctions/$id")({
         <div className="text-center">
           <h1 className="font-heading text-3xl font-bold">Auction not found</h1>
           <Link to="/auctions" className="mt-4 inline-block text-primary font-semibold">
-            ← Back to auctions
+            Back to auctions
           </Link>
         </div>
       </div>
@@ -49,29 +50,32 @@ export const Route = createFileRoute("/auctions/$id")({
 });
 
 function AuctionDetail() {
-  const params = Route.useParams();
-  console.log(">>> AuctionDetail component rendered, id:", params.id);
   const { auction, bidders: initialBidders } = Route.useLoaderData();
   const [currentBid, setCurrentBid] = useState(auction.currentBid);
   const [bidsCount, setBidsCount] = useState(auction.bids);
   const [bidders, setBidders] = useState(initialBidders ?? []);
   const [bid, setBid] = useState("");
   const [loading, setLoading] = useState(false);
+  const [complaint, setComplaint] = useState("");
+  const [complaintLoading, setComplaintLoading] = useState(false);
+  const isEnded = Boolean(auction.ended);
+  const hasWinner = Boolean(auction.winnerId && auction.winnerName);
 
-  const minNext = currentBid + 100;
+  const minNext = Math.ceil(currentBid) + 100;
   const quickBids = [minNext, currentBid + 300, currentBid + 600, currentBid + 1100];
 
   const placeBid = async () => {
     const token = localStorage.getItem("cyclehub_token");
     if (!token) return toast.error("Please login to bid");
+    if (isEnded) return toast.error("This auction has already ended");
 
     const amount = Number(bid);
-    if (!bid || isNaN(amount)) return toast.error("Enter a valid bid amount");
-    if (amount < minNext) return toast.error(`Bid must be at least ₹${minNext.toLocaleString()}`);
+    if (!bid || Number.isNaN(amount)) return toast.error("Enter a valid bid amount");
+    if (amount < minNext) return toast.error(`Bid must be at least Rs ${minNext.toLocaleString()}`);
 
     setLoading(true);
     try {
-      const res = await fetch(`http://localhost:4000/api/auctions/${auction.id}/bids`, {
+      const res = await fetch(`${API_URL}/api/auctions/${auction.id}/bids`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -80,21 +84,50 @@ function AuctionDetail() {
         body: JSON.stringify({ amount }),
       });
 
+      const data = await res.json();
       if (!res.ok) {
-        const err = await res.json();
-        return toast.error(err.message || "Failed to place bid");
+        return toast.error(data.message || "Failed to place bid");
       }
 
-      const data = await res.json();
       setCurrentBid(data.currentBid);
-      setBidsCount((c: number) => c + 1);
+      setBidsCount((count: number) => count + 1);
       setBidders((prev: any) => [data.bid, ...prev].slice(0, 5));
       setBid("");
-      toast.success(`Bid of ₹${amount.toLocaleString()} placed!`);
+      toast.success(`Bid of Rs ${amount.toLocaleString()} placed!`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to place bid");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const submitComplaint = async () => {
+    const token = localStorage.getItem("cyclehub_token");
+    if (!token) return toast.error("Please login to submit a complaint");
+    if (!complaint.trim()) return toast.error("Enter your complaint first");
+
+    setComplaintLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/auctions/${auction.id}/complaints`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ description: complaint.trim() }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        return toast.error(data.message || "Failed to submit complaint");
+      }
+
+      setComplaint("");
+      toast.success("Complaint submitted. An admin will review it.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to submit complaint");
+    } finally {
+      setComplaintLoading(false);
     }
   };
 
@@ -110,7 +143,6 @@ function AuctionDetail() {
           </Link>
 
           <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr]">
-            {/* Left column */}
             <div>
               <div className="overflow-hidden rounded-2xl border border-border bg-card">
                 <img
@@ -129,21 +161,21 @@ function AuctionDetail() {
                   {auction.title}
                 </h1>
 
-                <p className="mt-2 text-sm text-muted-foreground flex items-center gap-2">
+                <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
                   <Eye className="h-4 w-4" /> {auction.watching} watching
                 </p>
 
-                <p className="mt-6 text-foreground/80 leading-relaxed">
+                <p className="mt-6 leading-relaxed text-foreground/80">
                   {auction.description}
                 </p>
 
                 <h2 className="mt-10 font-heading text-xl font-bold">Specifications</h2>
 
                 <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
-                  {(Object.entries(auction.specs) as [string, string][]).map(([k, v]) => (
-                    <div key={k} className="rounded-xl border border-border bg-card p-4">
-                      <dt className="text-xs uppercase text-muted-foreground">{k}</dt>
-                      <dd className="mt-1 font-semibold text-foreground">{v}</dd>
+                  {(Object.entries(auction.specs) as [string, string][]).map(([key, value]) => (
+                    <div key={key} className="rounded-xl border border-border bg-card p-4">
+                      <dt className="text-xs uppercase text-muted-foreground">{key}</dt>
+                      <dd className="mt-1 font-semibold text-foreground">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -157,62 +189,70 @@ function AuctionDetail() {
                   <div className="flex-1">
                     <p className="font-semibold text-foreground">{auction.seller}</p>
                     <p className="text-xs text-muted-foreground">
-                      SNU Verified · ⭐ 4.9 · 3 successful sales
+                      SNU Verified · Campus listing
                     </p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Right column */}
-            <aside className="lg:sticky lg:top-24 lg:self-start space-y-6">
+            <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
               <div className="rounded-2xl border border-border bg-card p-6 shadow-lg shadow-foreground/5">
                 <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  Auction ends in
+                  {isEnded ? "Auction status" : "Auction ends in"}
                 </p>
 
-                <div className="mt-3 flex gap-2">
-                  {[["01", "HRS"], ["30", "MIN"], ["00", "SEC"]].map(([n, l]) => (
-                    <div
-                      key={l}
-                      className="flex-1 rounded-lg bg-foreground px-3 py-2 text-center"
-                    >
-                      <div className="font-heading text-2xl font-bold text-background">{n}</div>
-                      <div className="text-[10px] font-semibold text-background/70">{l}</div>
+                {isEnded ? (
+                  <div className="mt-3 rounded-lg border border-amber/40 bg-amber/10 px-4 py-3 text-sm font-semibold text-amber-foreground">
+                    This auction has ended. New bids are disabled.
+                  </div>
+                ) : (
+                  <div className="mt-3 rounded-lg bg-foreground px-4 py-3 text-center">
+                    <div className="font-heading text-2xl font-bold text-background">
+                      {auction.timeLeft}
                     </div>
-                  ))}
-                </div>
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.25em] text-background/70">
+                      Time remaining
+                    </div>
+                  </div>
+                )}
 
                 <div className="mt-6">
                   <p className="text-xs text-muted-foreground">Current Highest Bid</p>
                   <p className="font-heading text-4xl font-bold text-amber">
-                    ₹{currentBid.toLocaleString()}
+                    Rs {currentBid.toLocaleString()}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {bidsCount} bids · Base: ₹{auction.baseBid.toLocaleString()}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {bidsCount} bids · Base: Rs {auction.baseBid.toLocaleString()}
                   </p>
+                  {isEnded && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {hasWinner ? `Winner: ${auction.winnerName}` : "No winner declared for this auction."}
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-6">
-                  <p className="text-sm font-semibold text-foreground mb-2">
-                    Quick bids · min ₹{minNext.toLocaleString()}
+                  <p className="mb-2 text-sm font-semibold text-foreground">
+                    Quick bids · min Rs {minNext.toLocaleString()}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
-                    {quickBids.map((b) => (
+                    {quickBids.map((amount) => (
                       <button
-                        key={b}
-                        onClick={() => setBid(String(b))}
-                        className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition"
+                        key={amount}
+                        onClick={() => setBid(String(amount))}
+                        disabled={isEnded}
+                        className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
                       >
-                        ₹{b.toLocaleString()}
+                        Rs {amount.toLocaleString()}
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div className="mt-4 flex gap-2">
-                  <div className="flex-1 flex items-center rounded-lg border border-input bg-background px-3">
-                    <span className="text-muted-foreground">₹</span>
+                  <div className="flex flex-1 items-center rounded-lg border border-input bg-background px-3">
+                    <span className="text-muted-foreground">Rs</span>
                     <input
                       type="number"
                       value={bid}
@@ -221,17 +261,20 @@ function AuctionDetail() {
                         if (e.key === "Enter") placeBid();
                       }}
                       placeholder={`Min ${minNext}`}
-                      className="w-full bg-transparent py-2 px-2 text-sm focus:outline-none"
+                      min={minNext}
+                      step={100}
+                      disabled={isEnded}
+                      className="w-full bg-transparent px-2 py-2 text-sm focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <button
                   onClick={placeBid}
-                  disabled={loading}
-                  className="mt-3 w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark disabled:opacity-50 transition"
+                  disabled={loading || isEnded}
+                  className="mt-3 w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground transition hover:bg-teal-dark disabled:opacity-50"
                 >
-                  {loading ? "Placing..." : "Place Bid →"}
+                  {isEnded ? "Auction Ended" : loading ? "Placing..." : "Place Bid"}
                 </button>
 
                 <div className="mt-6 rounded-lg border border-border bg-background p-4">
@@ -250,11 +293,11 @@ function AuctionDetail() {
                           className="flex items-center justify-between rounded-lg border border-border bg-card p-3"
                         >
                           <div>
-                            <p className="font-semibold text-foreground text-sm">{bidEntry.name}</p>
+                            <p className="text-sm font-semibold text-foreground">{bidEntry.name}</p>
                             <p className="text-xs text-muted-foreground">{bidEntry.time}</p>
                           </div>
                           <p className="text-sm font-bold text-amber">
-                            ₹{bidEntry.amount.toLocaleString()}
+                            Rs {bidEntry.amount.toLocaleString()}
                           </p>
                         </li>
                       ))}
@@ -266,10 +309,40 @@ function AuctionDetail() {
 
                 <p className="mt-3 text-xs text-muted-foreground">
                   You must be a verified SNU student to bid.{" "}
-                  <Link to="/register" className="text-primary font-semibold">
+                  <Link to="/register" className="font-semibold text-primary">
                     Register free
                   </Link>
                 </p>
+                {isEnded && hasWinner && (
+                  <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-foreground">
+                    {auction.winnerName} won this auction at Rs {currentBid.toLocaleString()}.
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-6 shadow-lg shadow-foreground/5">
+                <h2 className="font-heading text-lg font-bold text-foreground">Report an issue</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Found suspicious behavior or a listing problem? Send a complaint to the admin team.
+                </p>
+                <textarea
+                  value={complaint}
+                  onChange={(e) => setComplaint(e.target.value)}
+                  maxLength={150}
+                  placeholder="Describe the issue in a few words..."
+                  className="mt-4 min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                />
+                <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Keep it specific so admins can act quickly.</span>
+                  <span>{complaint.length}/150</span>
+                </div>
+                <button
+                  onClick={submitComplaint}
+                  disabled={complaintLoading}
+                  className="mt-4 w-full rounded-lg border border-border bg-background py-3 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
+                >
+                  {complaintLoading ? "Submitting..." : "Submit Complaint"}
+                </button>
               </div>
 
               <ul className="space-y-2 text-sm text-muted-foreground">

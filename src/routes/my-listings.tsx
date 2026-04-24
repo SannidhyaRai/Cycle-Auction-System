@@ -3,12 +3,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bike, Tag, Clock, Users } from "lucide-react";
 import { useEffect, useState } from "react";
+import { API_URL } from "@/lib/config";
 
 export const Route = createFileRoute("/my-listings")({
   component: MyListingsPage,
 });
 
-const API_URL = "http://localhost:4000";
 const TOKEN_KEY = "cyclehub_token";
 
 function MyListingsPage() {
@@ -67,9 +67,15 @@ function MyListingsPage() {
                     <p className="text-sm text-muted-foreground">{listing.age} years old</p>
                   </div>
                   {listing.hasAuction ? (
-                    <span className="px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-medium">
-                      Live Auction
-                    </span>
+                    listing.hasEnded ? (
+                      <span className="px-3 py-1 rounded-full bg-amber/15 text-amber-foreground text-sm font-medium">
+                        Auction Ended
+                      </span>
+                    ) : (
+                      <span className="px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-medium">
+                        Live Auction
+                      </span>
+                    )
                   ) : (
                     <span className="px-3 py-1 rounded-full bg-muted text-muted-foreground text-sm font-medium">
                       No Auction Yet
@@ -98,6 +104,11 @@ function MyListingsPage() {
                   <Link to="/sell" className="inline-block bg-primary px-4 py-2 rounded-lg text-white text-sm font-medium hover:bg-teal-600">
                     Create Auction
                   </Link>
+                )}
+                {listing.hasAuction && listing.hasEnded && (
+                  <p className="mt-4 text-sm text-muted-foreground">
+                    {listing.winnerName ? `Winner declared: ${listing.winnerName}.` : "Auction ended without a winner."}
+                  </p>
                 )}
               </div>
             ))}

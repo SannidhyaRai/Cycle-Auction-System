@@ -1,13 +1,15 @@
 "use client";
 
-import { Link } from "@tanstack/react-router";
-import { Bike, Menu, X, User, Gavel, Tag, LogOut } from "lucide-react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Bike, Menu, X, User, Gavel, Tag, LogOut, Shield, Bell } from "lucide-react";
 import { useState, useEffect } from "react";
 
 const TOKEN_KEY = "cyclehub_token";
 const USER_KEY = "cyclehub_user";
 
 export function Navbar() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -20,13 +22,15 @@ export function Navbar() {
     const storedUser = localStorage.getItem(USER_KEY);
     if (storedToken && storedUser) {
       setUser(JSON.parse(storedUser));
+    } else {
+      setUser(null);
     }
-  }, []);
+  }, [location.href]);
 
   const handleLogout = () => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
-    window.location.href = "/";
+    navigate({ to: "/" });
   };
 
   if (!mounted) {
@@ -94,6 +98,16 @@ export function Navbar() {
                       <Tag className="h-4 w-4" />
                       <span>My Listings</span>
                     </Link>
+                    <Link to="/notifications" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted" onClick={() => setShowDropdown(false)}>
+                      <Bell className="h-4 w-4" />
+                      <span>Notifications</span>
+                    </Link>
+                    {user.isAdmin && (
+                      <Link to="/admin" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted" onClick={() => setShowDropdown(false)}>
+                        <Shield className="h-4 w-4" />
+                        <span>Admin Panel</span>
+                      </Link>
+                    )}
                   </div>
                   <div className="border-t border-border py-2">
                     <button onClick={handleLogout} className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-muted">
@@ -133,6 +147,10 @@ export function Navbar() {
                 <Link to="/profile" className="px-4 py-3 text-sm font-medium text-foreground hover:bg-muted rounded-lg">My Profile</Link>
                 <Link to="/my-bids" className="px-4 py-3 text-sm font-medium text-foreground hover:bg-muted rounded-lg">My Bids</Link>
                 <Link to="/my-listings" className="px-4 py-3 text-sm font-medium text-foreground hover:bg-muted rounded-lg">My Listings</Link>
+                <Link to="/notifications" className="px-4 py-3 text-sm font-medium text-foreground hover:bg-muted rounded-lg">Notifications</Link>
+                {user?.isAdmin && (
+                  <Link to="/admin" className="px-4 py-3 text-sm font-medium text-foreground hover:bg-muted rounded-lg">Admin Panel</Link>
+                )}
                 <button onClick={handleLogout} className="text-left px-4 py-3 text-sm font-medium text-red-500 hover:bg-muted rounded-lg">Logout</button>
               </>
             ) : (

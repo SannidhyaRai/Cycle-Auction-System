@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
+import { API_URL } from "@/lib/config";
 import { Bike, Check, ArrowRight, MapPin, ArrowLeft, ImagePlus, X } from "lucide-react";
 import { useState, useRef } from "react";
 import { toast } from "sonner";
@@ -114,7 +115,7 @@ function SellPage() {
       }
 
       const token = localStorage.getItem("cyclehub_token");
-      const res = await fetch("http://localhost:4000/api/list-cycle", {
+      const res = await fetch(`${API_URL}/api/list-cycle`, {
         method: "POST",
         headers: { "Authorization": `Bearer ${token}` },
         body: formData,

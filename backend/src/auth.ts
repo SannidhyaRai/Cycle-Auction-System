@@ -2,6 +2,12 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
 const JWT_SECRET = process.env.JWT_SECRET || "cyclehub-secret-key-change-in-production";
+const ADMIN_EMAILS = new Set(
+  (process.env.ADMIN_EMAILS || "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean),
+);
 
 export interface AuthRequest extends Request {
   userId?: number;
@@ -20,6 +26,14 @@ export function verifyToken(token: string): { personId: number; role: string } |
   }
 }
 
+export function getUserRole(email?: string | null): string {
+  if (!email) {
+    return "student";
+  }
+
+  return ADMIN_EMAILS.has(email.trim().toLowerCase()) ? "admin" : "student";
+}
+
 export function authMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   
@@ -36,5 +50,13 @@ export function authMiddleware(req: AuthRequest, res: Response, next: NextFuncti
 
   req.userId = decoded.personId;
   req.userRole = decoded.role;
+  next();
+}
+
+export function adminMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+  if (req.userRole !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+
   next();
 }
