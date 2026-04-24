@@ -7,6 +7,8 @@ import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+const MIN_BID_INCREMENT = 100;
+
 export const Route = createFileRoute("/auctions/$id")({
   component: AuctionDetail,
   loader: async ({ params }) => {
@@ -51,7 +53,7 @@ export const Route = createFileRoute("/auctions/$id")({
 
 function AuctionDetail() {
   const { auction, bidders: initialBidders } = Route.useLoaderData();
-  const [currentBid, setCurrentBid] = useState(auction.currentBid);
+  const [currentBid, setCurrentBid] = useState(Number(auction.currentBid));
   const [bidsCount, setBidsCount] = useState(auction.bids);
   const [bidders, setBidders] = useState(initialBidders ?? []);
   const [bid, setBid] = useState("");
@@ -61,8 +63,8 @@ function AuctionDetail() {
   const isEnded = Boolean(auction.ended);
   const hasWinner = Boolean(auction.winnerId && auction.winnerName);
 
-  const minNext = Math.ceil(currentBid) + 100;
-  const quickBids = [minNext, currentBid + 300, currentBid + 600, currentBid + 1100];
+  const minNext = Math.ceil(Number(currentBid) + MIN_BID_INCREMENT);
+  const quickBids = [0, 1, 2, 3].map((step) => minNext + step * MIN_BID_INCREMENT);
 
   const placeBid = async () => {
     const token = localStorage.getItem("cyclehub_token");
@@ -71,7 +73,8 @@ function AuctionDetail() {
 
     const amount = Number(bid);
     if (!bid || Number.isNaN(amount)) return toast.error("Enter a valid bid amount");
-    if (amount < minNext) return toast.error(`Bid must be at least Rs ${minNext.toLocaleString()}`);
+    if (!Number.isInteger(amount)) return toast.error("Bid must be a whole INR amount");
+    if (amount < minNext) return toast.error(`Bid must be at least ₹${minNext.toLocaleString()}`);
 
     setLoading(true);
     try {
@@ -93,7 +96,7 @@ function AuctionDetail() {
       setBidsCount((count: number) => count + 1);
       setBidders((prev: any) => [data.bid, ...prev].slice(0, 5));
       setBid("");
-      toast.success(`Bid of Rs ${amount.toLocaleString()} placed!`);
+      toast.success(`Bid of ₹${amount.toLocaleString()} placed!`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to place bid");
     } finally {
@@ -220,10 +223,10 @@ function AuctionDetail() {
                 <div className="mt-6">
                   <p className="text-xs text-muted-foreground">Current Highest Bid</p>
                   <p className="font-heading text-4xl font-bold text-amber">
-                    Rs {currentBid.toLocaleString()}
+                    ₹{currentBid.toLocaleString()}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {bidsCount} bids · Base: Rs {auction.baseBid.toLocaleString()}
+                    {bidsCount} bids · Base: ₹{auction.baseBid.toLocaleString()}
                   </p>
                   {isEnded && (
                     <p className="mt-2 text-sm text-muted-foreground">
@@ -234,7 +237,7 @@ function AuctionDetail() {
 
                 <div className="mt-6">
                   <p className="mb-2 text-sm font-semibold text-foreground">
-                    Quick bids · min Rs {minNext.toLocaleString()}
+                    Quick bids · min ₹{minNext.toLocaleString()}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     {quickBids.map((amount) => (
@@ -244,7 +247,7 @@ function AuctionDetail() {
                         disabled={isEnded}
                         className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
                       >
-                        Rs {amount.toLocaleString()}
+                        ₹{amount.toLocaleString()}
                       </button>
                     ))}
                   </div>
@@ -252,7 +255,7 @@ function AuctionDetail() {
 
                 <div className="mt-4 flex gap-2">
                   <div className="flex flex-1 items-center rounded-lg border border-input bg-background px-3">
-                    <span className="text-muted-foreground">Rs</span>
+                    <span className="text-muted-foreground">₹</span>
                     <input
                       type="number"
                       value={bid}
@@ -262,7 +265,7 @@ function AuctionDetail() {
                       }}
                       placeholder={`Min ${minNext}`}
                       min={minNext}
-                      step={100}
+                      step={MIN_BID_INCREMENT}
                       disabled={isEnded}
                       className="w-full bg-transparent px-2 py-2 text-sm focus:outline-none"
                     />
@@ -297,7 +300,7 @@ function AuctionDetail() {
                             <p className="text-xs text-muted-foreground">{bidEntry.time}</p>
                           </div>
                           <p className="text-sm font-bold text-amber">
-                            Rs {bidEntry.amount.toLocaleString()}
+                            ₹{bidEntry.amount.toLocaleString()}
                           </p>
                         </li>
                       ))}
@@ -315,7 +318,7 @@ function AuctionDetail() {
                 </p>
                 {isEnded && hasWinner && (
                   <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-foreground">
-                    {auction.winnerName} won this auction at Rs {currentBid.toLocaleString()}.
+                    {auction.winnerName} won this auction at ₹{currentBid.toLocaleString()}.
                   </div>
                 )}
               </div>
@@ -365,3 +368,4 @@ function AuctionDetail() {
     </div>
   );
 }
+

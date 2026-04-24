@@ -235,12 +235,12 @@ function AdminPage() {
                     </p>
                   </div>
                   <div className="rounded-2xl bg-background px-4 py-3 text-sm text-muted-foreground">
-                    <p>Current bid: <span className="font-semibold text-foreground">Rs {auction.currentBid.toLocaleString()}</span></p>
+                    <p>Current bid: <span className="font-semibold text-foreground">₹{auction.currentBid.toLocaleString()}</span></p>
                     <p className="mt-1">Bids: {auction.bids} | Complaints: {auction.complaintCount}</p>
                     <p className="mt-1">
                       Winner preview:{" "}
                       <span className="font-semibold text-foreground">
-                        {auction.highestBidder ? `${auction.highestBidder.name} (Rs ${auction.highestBidder.amount.toLocaleString()})` : "No bids yet"}
+                        {auction.highestBidder ? `${auction.highestBidder.name} (₹${auction.highestBidder.amount.toLocaleString()})` : "No bids yet"}
                       </span>
                     </p>
                   </div>

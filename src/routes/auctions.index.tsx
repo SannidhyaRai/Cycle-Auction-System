@@ -37,6 +37,7 @@ type AuctionSummary = {
   description: string;
   endingSoon: boolean;
   timeLeft?: string;
+  image?: string;
   photo?: string;
 };
 
@@ -165,7 +166,7 @@ function AuctionsPage() {
                 >
                   <div className="relative overflow-hidden">
                     <img
-                      src={a.photo ? `${API_URL}${a.photo}` : defaultPhoto}
+                      src={a.image || (a.photo ? `${API_URL}${a.photo}` : defaultPhoto)}
                       alt={a.title}
                       loading="lazy"
                       className="h-52 w-full object-cover transition-transform duration-500 group-hover:scale-105"
