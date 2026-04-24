@@ -1,0 +1,661 @@
+﻿\documentclass[12pt,a4paper]{article}
+
+% Packages
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{parskip}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\setlength{\headheight}{15pt}
+\usepackage{setspace}
+\usepackage{upquote}
+\usepackage{textcomp}
+
+% Colours
+\definecolor{keywordcolor}{RGB}{0,0,180}
+\definecolor{commentcolor}{RGB}{80,120,80}
+\definecolor{stringcolor}{RGB}{160,32,32}
+\definecolor{bgcolor}{RGB}{248,248,252}
+\definecolor{rulecolor}{RGB}{180,180,210}
+\definecolor{headingblue}{RGB}{31,56,100}
+
+% SQL Listings Style
+\lstdefinestyle{sqlstyle}{
+  language=SQL,
+  backgroundcolor=\color{bgcolor},
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{keywordcolor}\bfseries,
+  commentstyle=\color{commentcolor}\itshape,
+  stringstyle=\color{stringcolor},
+  showstringspaces=false,
+  breaklines=true,
+  breakatwhitespace=true,
+  frame=single,
+  rulecolor=\color{rulecolor},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=8pt,
+  tabsize=2,
+  captionpos=b,
+  upquote=true,
+  morekeywords={DELIMITER, PROCEDURE, FUNCTION, TRIGGER, BEGIN, END, DECLARE,
+                IF, THEN, ELSE, ELSEIF, SIGNAL, SQLSTATE, SET, CALL,
+                AUTO_INCREMENT, ENGINE, InnoDB, DEFAULT, CURRENT_TIMESTAMP,
+                DECIMAL, TIMESTAMP, DATETIME, VARCHAR, INT, TINYINT,
+                UNIQUE, INDEX, CONSTRAINT, REFERENCES, FOREIGN, KEY,
+                ON, UPDATE, DELETE, CASCADE, SCHEMA, USE, CHARACTER,
+                AFTER, BEFORE, EACH, ROW, RETURNS, RETURN, CURSOR,
+                OPEN, FETCH, CLOSE, HANDLER, CONTINUE, FOUND, LOOP,
+                LEAVE, WHILE, DO, REPEAT, UNTIL, START, TRANSACTION,
+                COMMIT, ROLLBACK, EXISTS, FIELD, BOOLEAN},
+}
+\lstset{style=sqlstyle}
+
+% Section Formatting
+\titleformat{\section}{\large\bfseries\color{headingblue}}{}{0em}{\thesection\quad}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{headingblue}}{}{0em}{\thesubsection\quad}
+\titleformat{\subsubsection}{\normalsize\bfseries}{}{0em}{\thesubsubsection\quad}
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% Header / Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Campus Cycle Auction System}
+\fancyhead[R]{\small DBMS Laboratory Report}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Hyperref Setup
+\hypersetup{
+  colorlinks=true,
+  linkcolor=headingblue,
+  urlcolor=headingblue,
+  pdftitle={DBMS Laboratory Report},
+  pdfauthor={Student}
+}
+
+% Helper: table column types
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\Huge\bfseries\color{headingblue} Database Design and SQL Analysis Report\par}
+  \vspace{0.6cm}
+  {\LARGE Campus Cycle Auction System\par}
+  \vspace{1.2cm}
+  \rule{0.6\linewidth}{1pt}\\[0.8cm]
+  {\large\textbf{Course:} Database Management Systems Laboratory\par}
+  \vspace{0.5cm}
+  {\large\textbf{Authors:}\par}
+  \vspace{0.3cm}
+  {\large Yashvardhan Singh Chauhan \quad --- \quad 2410110385\par}
+  {\large Sannidhya Rai \quad --- \quad 2410110301\par}
+  {\large Suhani Rohilla \quad --- \quad 2410110480\par}
+  {\large Ada Mehta \quad --- \quad 2310110015\par}
+  {\large Lakshay Sabharwal \quad --- \quad 2310110161\par}
+  \vspace{0.8cm}
+  {\large\textbf{Date:} \today\par}
+  \vspace{0.5cm}
+  \rule{0.6\linewidth}{1pt}
+  \vfill
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+Database management forms the backbone of modern information systems by enabling structured storage, reliable retrieval and controlled manipulation of application data. The \textbf{Campus Cycle Auction System} is a full-stack DBMS project designed as a trusted marketplace where Shiv Nadar University students can list, auction and purchase pre-owned bicycles within the campus community.
+
+The current implementation has evolved from a basic auction schema into a practical application-backed database. It now includes student authentication, cycle photo uploads, live bidding, seller and bidder dashboards, complaint submission, admin moderation, winner declaration and in-app notifications. The backend is implemented using Express and TypeScript, while MySQL stores all persistent entities and enforces referential integrity through primary and foreign key constraints.
+
+\subsection{Objectives}
+\begin{itemize}
+  \item Provide a campus-only marketplace for buying and selling pre-owned bicycles.
+  \item Restrict registration and login to verified \texttt{@snu.edu.in} email addresses.
+  \item Store student profile data, cycle metadata, auction records, bids, complaints, payments and notifications in a normalised relational schema.
+  \item Preserve integrity during multi-step operations such as registration, bid placement and listing creation using transactions.
+  \item Support administrative workflows for ending auctions, declaring winners and resolving complaints.
+  \item Document current limitations clearly so the system can be extended safely in future versions.
+\end{itemize}
+
+\subsection{Key Features}
+\begin{itemize}
+  \item \textbf{Secure Authentication:} Passwords are hashed using bcrypt and sessions are represented using JSON Web Tokens (JWT).
+  \item \textbf{Role Handling:} Admin access is controlled through the \texttt{ADMIN\_EMAILS} environment variable and enforced by backend middleware.
+  \item \textbf{Cycle Listings with Photos:} Sellers can upload up to six images, which are stored on the backend filesystem and linked through the \texttt{cycle\_photos} table.
+  \item \textbf{Live Auctions:} Auctions track start time, end time, minimum bid, current bid, manual closure time and winner.
+  \item \textbf{Bid Validation:} The backend rejects bids on ended auctions and enforces a minimum increment above the current bid.
+  \item \textbf{Dashboards:} Users can view profiles, their bids, their listings and notifications.
+  \item \textbf{Complaint Moderation:} Students can submit auction complaints and admins can update status, add responses and notify reporters.
+  \item \textbf{Notifications:} Auction outcomes and complaint updates are stored as in-app notifications.
+\end{itemize}
+
+\section{Database Design}
+
+The database is implemented in MySQL using the InnoDB storage engine. The latest schema uses consistent lowercase snake\_case naming and consists of eleven tables: \texttt{person}, \texttt{student}, \texttt{cycle}, \texttt{auction}, \texttt{bids}, \texttt{cycle\_photos}, \texttt{payment}, \texttt{complaints}, \texttt{cycle\_status\_history}, \texttt{notifications} and supporting foreign key relationships.
+
+\subsection{Table: person}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+person\_id & INT & PRIMARY KEY, AUTO\_INCREMENT, NOT NULL \\
+name & VARCHAR(45) & NOT NULL \\
+email & VARCHAR(45) & UNIQUE, NULL \\
+contact\_number & VARCHAR(20) & NULL \\
+password\_hash & VARCHAR(255) & NOT NULL \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textit{Referenced by:} student, cycle, auction, bids, payment, complaints, notifications.\\
+\textit{Note:} Contact numbers are stored as strings to preserve leading zeroes and avoid numeric overflow.
+
+\subsection{Table: student}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+student\_id & VARCHAR(20) & PRIMARY KEY, NOT NULL \\
+hostel & VARCHAR(45) & NULL \\
+branch & VARCHAR(100) & NULL \\
+year & VARCHAR(20) & NULL \\
+person\_id & INT & NOT NULL, FK $\rightarrow$ person(person\_id) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textit{Note:} The student roll number is stored as \texttt{student\_id}, while \texttt{person\_id} links the student profile to login credentials.
+
+\subsection{Table: cycle}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+cycle\_id & INT & PRIMARY KEY, AUTO\_INCREMENT, NOT NULL \\
+brand & VARCHAR(45) & NULL \\
+model & VARCHAR(45) & NULL \\
+age & INT & NULL \\
+colour & VARCHAR(45) & NULL \\
+gear\_count & VARCHAR(45) & NULL \\
+brake\_type & VARCHAR(45) & NULL \\
+frame\_size & VARCHAR(45) & NULL \\
+description & VARCHAR(150) & NULL \\
+owner\_id & INT & NOT NULL, FK $\rightarrow$ person(person\_id) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textit{Referenced by:} auction, cycle\_photos, cycle\_status\_history.
+
+\subsection{Table: auction}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+auction\_id & INT & PRIMARY KEY, AUTO\_INCREMENT, NOT NULL \\
+start\_time & DATETIME & NOT NULL \\
+end\_time & DATETIME & NOT NULL \\
+current\_bid & DECIMAL(8,2) & NULL \\
+min\_bid & DECIMAL(8,2) & NULL \\
+ended\_at & DATETIME & NULL \\
+ended\_by & INT & NULL, FK $\rightarrow$ person(person\_id) \\
+winner\_id & INT & NULL, FK $\rightarrow$ person(person\_id) \\
+cycle\_id & INT & NOT NULL, FK $\rightarrow$ cycle(cycle\_id) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textit{Note:} \texttt{ended\_at}, \texttt{ended\_by} and \texttt{winner\_id} support admin-driven auction closure and winner declaration.
+
+\subsection{Table: bids}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+bid\_id & INT & PRIMARY KEY, AUTO\_INCREMENT, NOT NULL \\
+amount & DECIMAL(8,2) & NOT NULL \\
+bid\_time & TIMESTAMP & DEFAULT CURRENT\_TIMESTAMP \\
+bidder\_id & INT & NOT NULL, FK $\rightarrow$ person(person\_id) \\
+auction\_id & INT & NOT NULL, FK $\rightarrow$ auction(auction\_id) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Table: cycle\_photos}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+photo\_id & INT & PRIMARY KEY, AUTO\_INCREMENT, NOT NULL \\
+cycle\_id & INT & NOT NULL, FK $\rightarrow$ cycle(cycle\_id), ON DELETE CASCADE \\
+photo\_url & VARCHAR(255) & NOT NULL \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textit{Note:} This table separates image paths from cycle metadata, allowing multiple photos per cycle without repeating cycle attributes.
+
+\subsection{Table: payment}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+payment\_id & INT & PRIMARY KEY, AUTO\_INCREMENT, NOT NULL \\
+amount & DECIMAL(8,2) & NOT NULL \\
+status & VARCHAR(45) & NOT NULL, DEFAULT \textquoteleft PENDING\textquoteright \\
+payed\_at & TIMESTAMP & NOT NULL, DEFAULT CURRENT\_TIMESTAMP \\
+auction\_id & INT & NOT NULL, FK $\rightarrow$ auction(auction\_id) \\
+person\_id & INT & NOT NULL, FK $\rightarrow$ person(person\_id) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textit{Note:} The table is present for future settlement tracking. A live payment gateway is not integrated yet.
+
+\subsection{Table: complaints}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+complaint\_id & INT & PRIMARY KEY, AUTO\_INCREMENT, NOT NULL \\
+datetime & TIMESTAMP & NOT NULL, DEFAULT CURRENT\_TIMESTAMP \\
+description & VARCHAR(150) & NOT NULL \\
+status & VARCHAR(45) & DEFAULT \textquoteleft OPEN\textquoteright \\
+admin\_response & VARCHAR(255) & NULL \\
+resolved\_at & TIMESTAMP & NULL \\
+resolved\_by & INT & NULL, FK $\rightarrow$ person(person\_id) \\
+auction\_id & INT & NOT NULL, FK $\rightarrow$ auction(auction\_id) \\
+person\_id & INT & NOT NULL, FK $\rightarrow$ person(person\_id) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Table: cycle\_status\_history}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+changed\_at & TIMESTAMP & PRIMARY KEY (composite), DEFAULT CURRENT\_TIMESTAMP \\
+cycle\_id & INT & PRIMARY KEY (composite), FK $\rightarrow$ cycle(cycle\_id) \\
+status & VARCHAR(45) & NOT NULL \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Table: notifications}
+\begin{center}
+\begin{tabular}{L{3.5cm} L{3.2cm} L{6cm}}
+\toprule
+\textbf{Attribute} & \textbf{Data Type} & \textbf{Constraints} \\
+\midrule
+notification\_id & INT & PRIMARY KEY, AUTO\_INCREMENT, NOT NULL \\
+created\_at & TIMESTAMP & NOT NULL, DEFAULT CURRENT\_TIMESTAMP \\
+title & VARCHAR(120) & NOT NULL \\
+message & VARCHAR(255) & NOT NULL \\
+type & VARCHAR(45) & NOT NULL \\
+is\_read & TINYINT(1) & NOT NULL, DEFAULT 0 \\
+person\_id & INT & NOT NULL, FK $\rightarrow$ person(person\_id) \\
+auction\_id & INT & NULL, FK $\rightarrow$ auction(auction\_id) \\
+complaint\_id & INT & NULL, FK $\rightarrow$ complaints(complaint\_id) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Table Descriptions}
+
+\subsubsection*{person}
+Stores shared identity and authentication attributes for every user. It is the root table for students, sellers, bidders, complaint reporters, winners and admins.
+
+\subsubsection*{student}
+Stores academic profile information such as roll number, hostel, branch and year. It is linked one-to-one with \texttt{person} for student users.
+
+\subsubsection*{cycle}
+Stores details of each bicycle listed by a seller. The \texttt{owner\_id} foreign key identifies the seller.
+
+\subsubsection*{auction}
+Represents an auction event for a specific cycle. It tracks pricing, timing, manual closure and winner declaration.
+
+\subsubsection*{bids}
+Stores every bid with bidder, amount and timestamp. This table is used for bid history, dashboard views and winner selection.
+
+\subsubsection*{cycle\_photos}
+Stores uploaded image URLs for each cycle. Keeping photos in a separate table supports one-to-many photo storage and avoids repeating cycle rows.
+
+\subsubsection*{payment}
+Stores payment obligations for completed auctions. It currently supports database-level structure, while live gateway integration remains future work.
+
+\subsubsection*{complaints}
+Stores complaints submitted by students and moderation details added by admins, including status, response, resolver and resolution timestamp.
+
+\subsubsection*{cycle\_status\_history}
+Maintains a lifecycle history for cycles. Although the current backend focuses on auction fields, this table remains useful for future audit trails.
+
+\subsubsection*{notifications}
+Stores in-app messages for auction outcomes and complaint updates. The \texttt{is\_read} flag supports unread counts and read-all functionality.
+
+\section{Relational Schema}
+
+\begin{quote}\ttfamily\small
+PERSON(\underline{person\_id}, name, email, contact\_number, password\_hash)\\[4pt]
+STUDENT(\underline{student\_id}, hostel, branch, year, person\_id*)\\[4pt]
+CYCLE(\underline{cycle\_id}, brand, model, age, colour, gear\_count, brake\_type, frame\_size, description, owner\_id*)\\[4pt]
+AUCTION(\underline{auction\_id}, start\_time, end\_time, current\_bid, min\_bid, ended\_at, ended\_by*, winner\_id*, cycle\_id*)\\[4pt]
+BIDS(\underline{bid\_id}, amount, bid\_time, bidder\_id*, auction\_id*)\\[4pt]
+CYCLE\_PHOTOS(\underline{photo\_id}, cycle\_id*, photo\_url)\\[4pt]
+PAYMENT(\underline{payment\_id}, amount, status, payed\_at, auction\_id*, person\_id*)\\[4pt]
+COMPLAINTS(\underline{complaint\_id}, datetime, description, status, admin\_response, resolved\_at, resolved\_by*, auction\_id*, person\_id*)\\[4pt]
+CYCLE\_STATUS\_HISTORY(\underline{changed\_at, cycle\_id*}, status)\\[4pt]
+NOTIFICATIONS(\underline{notification\_id}, created\_at, title, message, type, is\_read, person\_id*, auction\_id*, complaint\_id*)
+\end{quote}
+
+\section{SQL Queries and Backend Workflows}
+
+\subsection{SQL Queries}
+
+\subsubsection{Query 1: View Auction Listings with Seller and Bid Count}
+\begin{lstlisting}[caption={Auction listing query used by the backend}]
+SELECT a.auction_id, a.start_time, a.end_time,
+       a.current_bid, a.min_bid, a.winner_id,
+       c.cycle_id AS cycleId, c.brand, c.model, c.age,
+       c.colour, c.gear_count, c.brake_type,
+       c.frame_size, c.description,
+       p.name AS sellerName,
+       winner.name AS winnerName,
+       COUNT(b.bid_id) AS bidCount
+FROM auction a
+JOIN cycle c ON a.cycle_id = c.cycle_id
+JOIN person p ON c.owner_id = p.person_id
+LEFT JOIN person winner ON winner.person_id = a.winner_id
+LEFT JOIN bids b ON b.auction_id = a.auction_id
+GROUP BY a.auction_id;
+\end{lstlisting}
+
+\subsubsection{Query 2: Get Auction Details and Recent Bids}
+\begin{lstlisting}[caption={Recent bids for auction detail page}]
+SELECT b.amount, b.bid_time, p.name AS bidderName
+FROM bids b
+JOIN person p ON b.bidder_id = p.person_id
+WHERE b.auction_id = ?
+ORDER BY b.bid_time DESC
+LIMIT 5;
+\end{lstlisting}
+
+\subsubsection{Query 3: Get Highest Bidder}
+\begin{lstlisting}[caption={Highest bidder query used for winner declaration}]
+SELECT b.amount, b.bid_time, p.person_id, p.name
+FROM bids b
+JOIN person p ON p.person_id = b.bidder_id
+WHERE b.auction_id = ?
+ORDER BY b.amount DESC, b.bid_time ASC
+LIMIT 1;
+\end{lstlisting}
+
+\subsubsection{Query 4: Fetch User's Bids}
+\begin{lstlisting}[caption={My Bids dashboard query}]
+SELECT b.bid_id, b.amount, b.bid_time,
+       a.auction_id, a.current_bid, a.end_time,
+       c.brand, c.model, c.age,
+       p.name AS sellerName, a.winner_id, a.ended_at
+FROM bids b
+JOIN auction a ON b.auction_id = a.auction_id
+JOIN cycle c ON a.cycle_id = c.cycle_id
+JOIN person p ON c.owner_id = p.person_id
+WHERE b.bidder_id = ?
+ORDER BY b.bid_time DESC;
+\end{lstlisting}
+
+\subsubsection{Query 5: Fetch Seller's Listings}
+\begin{lstlisting}[caption={My Listings dashboard query}]
+SELECT c.cycle_id, c.brand, c.model, c.age,
+       c.colour, c.description,
+       a.auction_id, a.current_bid, a.min_bid,
+       a.end_time, a.start_time, a.ended_at, a.winner_id,
+       COUNT(b.bid_id) AS bidCount
+FROM cycle c
+LEFT JOIN auction a ON c.cycle_id = a.cycle_id
+LEFT JOIN bids b ON b.auction_id = a.auction_id
+WHERE c.owner_id = ?
+GROUP BY c.cycle_id, a.auction_id
+ORDER BY a.start_time DESC;
+\end{lstlisting}
+
+\subsubsection{Query 6: Admin Complaint Queue}
+\begin{lstlisting}[caption={Admin complaint review query}]
+SELECT cmp.complaint_id, cmp.description, cmp.status,
+       cmp.admin_response, cmp.resolved_at, cmp.auction_id,
+       reporter.name AS reporterName,
+       reporter.email AS reporterEmail,
+       resolver.name AS resolvedByName,
+       c.brand, c.model
+FROM complaints cmp
+JOIN person reporter ON reporter.person_id = cmp.person_id
+JOIN auction a ON a.auction_id = cmp.auction_id
+JOIN cycle c ON c.cycle_id = a.cycle_id
+LEFT JOIN person resolver ON resolver.person_id = cmp.resolved_by
+ORDER BY FIELD(cmp.status, 'OPEN', 'UNDER_REVIEW',
+               'RESOLVED', 'DISMISSED'),
+         cmp.complaint_id DESC;
+\end{lstlisting}
+
+\subsection{Backend Workflows}
+
+\subsubsection{Workflow 1: Student Registration}
+The backend validates required fields, checks the \texttt{@snu.edu.in} domain, verifies email uniqueness, hashes the password and inserts into both \texttt{person} and \texttt{student} inside one transaction.
+
+\subsubsection{Workflow 2: Cycle Listing Creation}
+The backend stores uploaded image files, inserts the cycle row, inserts one row per uploaded photo in \texttt{cycle\_photos}, creates the auction row and commits all changes atomically.
+
+\subsubsection{Workflow 3: Bid Placement}
+The backend checks whether the auction exists, whether it has ended and whether the new bid satisfies the minimum increment rule. It then inserts the bid and updates \texttt{auction.current\_bid} inside one transaction.
+
+\subsubsection{Workflow 4: Admin Auction Closure}
+Admins can end active auctions manually. The backend sets \texttt{end\_time}, \texttt{ended\_at}, \texttt{ended\_by} and \texttt{winner\_id}; it then creates notifications for the seller and, when applicable, the winning bidder.
+
+\subsubsection{Workflow 5: Complaint Resolution}
+Admins can update complaint status to \texttt{OPEN}, \texttt{UNDER\_REVIEW}, \texttt{RESOLVED} or \texttt{DISMISSED}. When a complaint is closed, an admin response is required and the reporter receives a notification.
+
+\section{Transactions}
+
+\subsection{Transaction 1: Atomic Registration}
+\begin{lstlisting}[caption={Registration transaction}]
+START TRANSACTION;
+
+INSERT INTO person (name, email, contact_number, password_hash)
+VALUES (?, ?, ?, ?);
+
+SET @new_person_id = LAST_INSERT_ID();
+
+INSERT INTO student (student_id, person_id, branch, year, hostel)
+VALUES (?, @new_person_id, ?, ?, ?);
+
+COMMIT;
+\end{lstlisting}
+\textbf{Explanation:} Registration touches two related tables. If the student insert fails after the person insert, a rollback prevents orphaned login records.
+
+\subsection{Transaction 2: Atomic Bid Placement}
+\begin{lstlisting}[caption={Bid placement transaction}]
+START TRANSACTION;
+
+INSERT INTO bids (amount, bidder_id, auction_id)
+VALUES (?, ?, ?);
+
+UPDATE auction
+SET current_bid = ?
+WHERE auction_id = ?;
+
+COMMIT;
+\end{lstlisting}
+\textbf{Explanation:} The bid row and auction's live price must change together. A rollback prevents stale \texttt{current\_bid} values.
+
+\subsection{Transaction 3: Listing Creation with Photos}
+\begin{lstlisting}[caption={Cycle listing creation transaction}]
+START TRANSACTION;
+
+INSERT INTO cycle (brand, model, age, colour, gear_count,
+                   brake_type, frame_size, description, owner_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+SET @cycle_id = LAST_INSERT_ID();
+
+INSERT INTO cycle_photos (cycle_id, photo_url)
+VALUES (@cycle_id, ?);
+
+INSERT INTO auction (start_time, end_time, current_bid,
+                     min_bid, cycle_id)
+VALUES (?, ?, ?, ?, @cycle_id);
+
+COMMIT;
+\end{lstlisting}
+\textbf{Explanation:} A published listing requires cycle data, one or more photos and an auction. These records should not be partially created.
+
+\section{Functional Dependencies}
+
+\subsection{Core Dependencies}
+\[
+\texttt{person\_id} \rightarrow \texttt{name, email, contact\_number, password\_hash}
+\]
+\[
+\texttt{email} \rightarrow \texttt{person\_id}
+\]
+\[
+\texttt{student\_id} \rightarrow \texttt{hostel, branch, year, person\_id}
+\]
+\[
+\texttt{cycle\_id} \rightarrow \texttt{brand, model, age, colour, gear\_count, brake\_type, frame\_size, description, owner\_id}
+\]
+\[
+\texttt{auction\_id} \rightarrow \texttt{start\_time, end\_time, current\_bid, min\_bid, ended\_at, ended\_by, winner\_id, cycle\_id}
+\]
+\[
+\texttt{bid\_id} \rightarrow \texttt{amount, bid\_time, bidder\_id, auction\_id}
+\]
+\[
+\texttt{photo\_id} \rightarrow \texttt{cycle\_id, photo\_url}
+\]
+\[
+\texttt{payment\_id} \rightarrow \texttt{amount, status, payed\_at, auction\_id, person\_id}
+\]
+\[
+\texttt{complaint\_id} \rightarrow \texttt{datetime, description, status, admin\_response, resolved\_at, resolved\_by, auction\_id, person\_id}
+\]
+\[
+(\texttt{changed\_at}, \texttt{cycle\_id}) \rightarrow \texttt{status}
+\]
+\[
+\texttt{notification\_id} \rightarrow \texttt{created\_at, title, message, type, is\_read, person\_id, auction\_id, complaint\_id}
+\]
+
+\section{Normalization Analysis}
+
+\subsection{Summary Table}
+\begin{center}
+\begin{tabular}{L{3.8cm} L{1.8cm} L{7cm}}
+\toprule
+\textbf{Table} & \textbf{Highest NF} & \textbf{Justification} \\
+\midrule
+person & BCNF & Every determinant is a candidate key: \texttt{person\_id} and unique \texttt{email}. \\
+student & BCNF & Student profile attributes depend fully on \texttt{student\_id}; \texttt{person\_id} is a foreign key reference. \\
+cycle & BCNF & All cycle attributes depend on \texttt{cycle\_id}; owner details are not duplicated. \\
+auction & BCNF & Timing, pricing, closure and winner fields depend on \texttt{auction\_id}. \\
+bids & BCNF & Each bid row is identified by \texttt{bid\_id}; bidder and auction are foreign keys. \\
+cycle\_photos & BCNF & Each photo row is identified by \texttt{photo\_id}; the design supports multiple photos without repeating cycle data. \\
+payment & BCNF & Payment attributes depend on \texttt{payment\_id}. \\
+complaints & BCNF & Complaint and moderation fields depend on \texttt{complaint\_id}. \\
+cycle\_status\_history & BCNF & \texttt{status} depends on the complete composite key. \\
+notifications & BCNF & Notification content and read state depend on \texttt{notification\_id}. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Analysis}
+All tables satisfy First Normal Form because every stored attribute is atomic. Tables with single-column primary keys do not contain partial dependencies, satisfying Second Normal Form. Transitive dependencies are avoided by separating users, cycles, auctions, photos, complaints and notifications into independent relations. The only composite-key table, \texttt{cycle\_status\_history}, stores status values that depend on both timestamp and cycle identifier. Therefore, the schema satisfies BCNF under the functional dependencies stated above.
+
+\section{Application Architecture Documentation}
+
+\subsection{Frontend}
+The frontend is built using React, TanStack Start, TanStack Router and Tailwind CSS. It provides public auction browsing, auction detail pages, login, registration, sell flow, user dashboards, notifications and an admin panel.
+
+\subsection{Backend}
+The backend is an Express and TypeScript API. It connects to MySQL through a \texttt{mysql2} connection pool, uses bcrypt for password hashing, JWT for authentication and multer for photo uploads. Protected routes use \texttt{authMiddleware}; admin routes additionally use \texttt{adminMiddleware}.
+
+\subsection{Important API Endpoints}
+\begin{center}
+\begin{tabular}{L{4.8cm} L{7.5cm}}
+\toprule
+\textbf{Endpoint} & \textbf{Purpose} \\
+\midrule
+\texttt{POST /api/register} & Create person and student records, then return JWT. \\
+\texttt{POST /api/login} & Validate credentials and return JWT plus profile data. \\
+\texttt{GET /api/auctions} & Return all auction cards with seller and bid count. \\
+\texttt{GET /api/auctions/:id} & Return detailed auction data and recent bids. \\
+\texttt{POST /api/auctions/:id/bids} & Place a validated bid on an active auction. \\
+\texttt{POST /api/list-cycle} & Create cycle, photo and auction records. \\
+\texttt{GET /api/my-bids} & Return bids placed by the logged-in user. \\
+\texttt{GET /api/my-listings} & Return cycles listed by the logged-in seller. \\
+\texttt{POST /api/auctions/:id/complaints} & Submit a complaint for an auction. \\
+\texttt{GET /api/admin/auctions} & Admin view of auctions and complaint counts. \\
+\texttt{POST /api/admin/auctions/:id/end} & End auction and declare winner. \\
+\texttt{PATCH /api/admin/complaints/:id} & Update complaint status and response. \\
+\texttt{GET /api/notifications} & Fetch user notifications and unread count. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Database Schema Diagram}
+
+Figure~\ref{fig:eer} presents the EER diagram of the Campus Cycle Auction System. If the image file is unavailable during compilation, the report displays a placeholder box so the document remains compilable.
+
+\begin{figure}[h!]
+  \centering
+  \IfFileExists{eer_diagram.jpeg}{%
+    \includegraphics[width=\textwidth]{eer_diagram.jpeg}%
+  }{%
+    \fbox{\parbox{0.85\textwidth}{\centering EER diagram image not found. Place \texttt{eer\_diagram.jpeg} in the same folder as this report before final submission.}}%
+  }
+  \caption{EER Diagram -- Campus Cycle Auction System}
+  \label{fig:eer}
+\end{figure}
+
+\section{Conclusion and Limitations}
+
+\subsection{Conclusion}
+The Campus Cycle Auction System now represents a complete database-backed application rather than only a static schema. The updated MySQL design stores users, student metadata, bicycles, photos, auctions, bids, payments, complaints, cycle status history and notifications. The schema is normalised, uses explicit foreign keys and supports the major workflows required by the frontend and backend.
+
+The most important implementation improvements are the adoption of consistent snake\_case naming, addition of image support through \texttt{cycle\_photos}, admin moderation fields in \texttt{complaints}, winner tracking in \texttt{auction} and user-facing notification support. Transactions are used for registration, bid placement and listing creation, reducing the risk of inconsistent partial writes.
+
+\subsection{Limitations}
+\begin{itemize}
+  \item \textbf{Uploaded images are stored locally:} Cycle photos are saved under the backend uploads directory. This is acceptable for local demos, but on free hosting or redeployments the files may be lost. A production version should use object storage such as Cloudinary, S3 or ImageKit.
+
+  \item \textbf{Payment gateway is not integrated:} The \texttt{payment} table exists, but live payment collection is not wired to Razorpay, Stripe, Cashfree or any other provider. At present, winner declaration and notifications are implemented, while settlement remains manual or future work.
+
+  \item \textbf{Auction closure is admin-driven:} Auctions can be marked ended by time checks in the backend and manually by admins, but there is no scheduled MySQL event or background worker that automatically closes every expired auction and creates payment records.
+
+  \item \textbf{Bid validation is in the backend:} The backend enforces expiry checks and minimum increments. However, equivalent database triggers are not currently present, so direct database writes could bypass these rules unless access is restricted.
+
+  \item \textbf{Notifications are in-app only:} Notifications are stored in the database and shown inside the application. There is no email, SMS or push notification integration, so users must open the app to see updates.
+
+  \item \textbf{Admin roles are environment-based:} Admin users are identified through \texttt{ADMIN\_EMAILS}. This is simple and effective for a lab project, but a larger deployment should store roles and permissions in database tables with audit logs.
+
+  \item \textbf{No advanced anti-fraud controls:} The system does not yet prevent seller self-bidding, collusion, repeated fake accounts or suspicious bidding patterns. These checks would require additional constraints, monitoring queries and moderation workflows.
+
+  \item \textbf{Migration runner is intentionally tolerant:} The project keeps a full latest schema plus additive migration files. This helps older databases upgrade, but fresh databases may show duplicate-column messages during re-runs. The behaviour is documented and acceptable for development, but formal production migrations should track applied versions.
+\end{itemize}
+
+\end{document}
