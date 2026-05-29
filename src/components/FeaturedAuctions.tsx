@@ -13,7 +13,7 @@ export function FeaturedAuctions() {
       .then(res => res.json())
       .then(data => {
         console.log("[FeaturedAuctions] API response:", data);
-        setAuctions((data.auctions || []).slice(0, 3).map((a: any) => ({
+        setAuctions((data.auctions || []).filter((a: any) => !a.ended).slice(0, 3).map((a: any) => ({
           id: a.id,
           image: a.image,
           title: a.title,

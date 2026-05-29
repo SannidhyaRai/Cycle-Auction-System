@@ -34,7 +34,7 @@ The project is split into two apps:
 
 1. The frontend renders pages and calls backend REST APIs.
 2. The backend handles auth, auction queries, bidding rules, complaints, admin actions, and notifications.
-3. MySQL stores users, student metadata, cycles, auctions, bids, complaints, payments, and notifications.
+3. MySQL stores students, cycles, auctions, bids, complaints, payments, and notifications.
 4. Uploaded cycle photos are stored on the backend filesystem under `backend/uploads/`.
 
 ## Tech Stack
@@ -102,7 +102,6 @@ DB_USER=root
 DB_PASSWORD=your_mysql_password
 PORT=4000
 JWT_SECRET=replace_this_with_a_long_secret
-ADMIN_EMAILS=admin@snu.edu.in
 PUBLIC_BACKEND_URL=http://localhost:4000
 ```
 
@@ -113,11 +112,7 @@ cd backend
 npm run db:init
 ```
 
-Notes:
-
-- Duplicate migration messages on re-run are expected.
-- `01_initial_schema.sql` creates the full latest schema for a fresh database.
-- Later SQL files exist so older databases can be upgraded too.
+This runs `backend/database/schema.sql` to create all tables.
 
 ### Run Locally
 
@@ -157,17 +152,13 @@ npm run db:init
 
 ## Admin Access
 
-Admin users are controlled by email in `backend/.env`.
+Admin status is stored in the `student` table (`is_admin` column). To promote a user to admin, set `is_admin = 1` directly in the database:
 
-```env
-ADMIN_EMAILS=admin1@snu.edu.in,admin2@snu.edu.in
+```sql
+UPDATE student SET is_admin = 1 WHERE student_id = '22103025';
 ```
 
-Then:
-
-1. restart the backend
-2. log out
-3. log back in with one of those emails
+Then the user logs in and the backend automatically assigns the `admin` role.
 
 ## Payment Status
 
@@ -248,7 +239,6 @@ DB_USER=your_aiven_user
 DB_PASSWORD=your_aiven_password
 PORT=10000
 JWT_SECRET=replace_with_a_long_secret
-ADMIN_EMAILS=admin@snu.edu.in
 PUBLIC_BACKEND_URL=https://your-backend-service.onrender.com
 ```
 
@@ -297,11 +287,9 @@ Caveats:
 - [ ] run `npm run db:init` against hosted DB
 - [ ] deploy frontend to Vercel
 - [ ] set `VITE_API_URL`
-- [ ] restart backend after env changes
-- [ ] log in again for admin role changes
+- [ ] promote admin users via SQL (`UPDATE student SET is_admin = 1`)
 
 ## Known Limitations
 
 - uploads are stored on local disk, not object storage
 - payment gateway is not integrated yet
-- migration runner is intentionally tolerant of duplicate changes

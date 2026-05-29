@@ -3,7 +3,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
 import { API_URL } from "@/lib/config";
-import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard } from "lucide-react";
+import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard, ChevronLeft, ChevronRight, Headset } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -60,8 +60,13 @@ function AuctionDetail() {
   const [loading, setLoading] = useState(false);
   const [complaint, setComplaint] = useState("");
   const [complaintLoading, setComplaintLoading] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
   const isEnded = Boolean(auction.ended);
   const hasWinner = Boolean(auction.winnerId && auction.winnerName);
+  const photos = (auction as any).photos?.filter(Boolean) ?? [];
+  const currentImage = photos[photoIndex] || auction.image;
+  const totalPhotos = photos.length || 1;
 
   const minNext = Math.ceil(Number(currentBid) + MIN_BID_INCREMENT);
   const quickBids = [0, 1, 2, 3].map((step) => minNext + step * MIN_BID_INCREMENT);
@@ -147,13 +152,80 @@ function AuctionDetail() {
 
           <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr]">
             <div>
-              <div className="overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="overflow-hidden rounded-2xl border border-border bg-card relative group cursor-pointer">
                 <img
-                  src={auction.image}
+                  src={currentImage}
                   alt={auction.title}
-                  className="aspect-[4/3] w-full object-cover"
+                  onClick={() => setZoomed(true)}
+                  className="aspect-[4/3] w-full object-cover transition-opacity"
                 />
+                {photos.length > 1 && (
+                  <>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setPhotoIndex((i) => (i - 1 + photos.length) % photos.length); }}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 text-foreground opacity-0 group-hover:opacity-100 transition hover:bg-background"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setPhotoIndex((i) => (i + 1) % photos.length); }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 text-foreground opacity-0 group-hover:opacity-100 transition hover:bg-background"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+                      {photos.map((_: any, i: number) => (
+                        <button
+                          key={i}
+                          onClick={(e) => { e.stopPropagation(); setPhotoIndex(i); }}
+                          className={`h-2 w-2 rounded-full transition ${i === photoIndex ? "bg-white" : "bg-white/50"}`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
+
+              {zoomed && (
+                <div
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+                  onClick={() => setZoomed(false)}
+                >
+                  <button
+                    onClick={() => setZoomed(false)}
+                    className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white text-xl hover:bg-white/30 transition"
+                  >
+                    ✕
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setPhotoIndex((i) => (i - 1 + totalPhotos) % totalPhotos); }}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 transition"
+                  >
+                    <ChevronLeft className="h-7 w-7" />
+                  </button>
+                  <img
+                    src={currentImage}
+                    alt={auction.title}
+                    onClick={(e) => e.stopPropagation()}
+                    className="max-h-full max-w-full object-contain rounded-lg"
+                  />
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setPhotoIndex((i) => (i + 1) % totalPhotos); }}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 transition"
+                  >
+                    <ChevronRight className="h-7 w-7" />
+                  </button>
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
+                    {Array.from({ length: totalPhotos }).map((_, i) => (
+                      <button
+                        key={i}
+                        onClick={(e) => { e.stopPropagation(); setPhotoIndex(i); }}
+                        className={`h-2.5 w-2.5 rounded-full transition ${i === photoIndex ? "bg-white" : "bg-white/40"}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="mt-8">
                 <p className="text-xs font-semibold uppercase tracking-widest text-primary">
@@ -206,8 +278,8 @@ function AuctionDetail() {
                 </p>
 
                 {isEnded ? (
-                  <div className="mt-3 rounded-lg border border-amber/40 bg-amber/10 px-4 py-3 text-sm font-semibold text-amber-foreground">
-                    This auction has ended. New bids are disabled.
+                  <div className="mt-3 rounded-lg border border-green-500/40 bg-green-500/10 px-4 py-3 text-sm font-semibold text-green-700">
+                    {hasWinner ? `Auction Winner: ${auction.winnerName}` : bidsCount > 0 ? "Auction ended." : "No winner declared for this auction."}
                   </div>
                 ) : (
                   <div className="mt-3 rounded-lg bg-foreground px-4 py-3 text-center">
@@ -228,11 +300,6 @@ function AuctionDetail() {
                   <p className="mt-1 text-xs text-muted-foreground">
                     {bidsCount} bids · Base: ₹{auction.baseBid.toLocaleString()}
                   </p>
-                  {isEnded && (
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      {hasWinner ? `Winner: ${auction.winnerName}` : "No winner declared for this auction."}
-                    </p>
-                  )}
                 </div>
 
                 <div className="mt-6">
@@ -310,17 +377,17 @@ function AuctionDetail() {
                   )}
                 </div>
 
+                {isEnded && hasWinner && (
+                  <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-foreground">
+                    {auction.winnerName} won this auction at ₹{currentBid.toLocaleString()}.
+                  </div>
+                )}
                 <p className="mt-3 text-xs text-muted-foreground">
                   You must be a verified SNU student to bid.{" "}
                   <Link to="/register" className="font-semibold text-primary">
                     Register free
                   </Link>
                 </p>
-                {isEnded && hasWinner && (
-                  <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-foreground">
-                    {auction.winnerName} won this auction at ₹{currentBid.toLocaleString()}.
-                  </div>
-                )}
               </div>
 
               <div className="rounded-2xl border border-border bg-card p-6 shadow-lg shadow-foreground/5">
@@ -356,7 +423,7 @@ function AuctionDetail() {
                   <MapPin className="h-4 w-4 text-primary" /> Campus-only exchange
                 </li>
                 <li className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-primary" /> Secure payment gateway
+                  <Headset className="h-4 w-4 text-primary" /> 24/7 Admin Support
                 </li>
               </ul>
             </aside>

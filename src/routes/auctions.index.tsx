@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { API_URL } from "@/lib/config";
 import cycle1 from "@/assets/cycle-1.jpg";
 import { Plus, Eye, Gavel } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export const Route = createFileRoute("/auctions/")({
   component: AuctionsPage,
@@ -36,6 +36,7 @@ type AuctionSummary = {
   watching: number;
   description: string;
   endingSoon: boolean;
+  ended: boolean;
   timeLeft?: string;
   image?: string;
   photo?: string;
@@ -46,6 +47,7 @@ const defaultPhoto = cycle1;
 function AuctionsPage() {
   const [cat, setCat] = useState("All");
   const [cond, setCond] = useState("All");
+  const [status, setStatus] = useState<"live" | "ended">("live");
   const [list, setList] = useState<AuctionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,8 +75,10 @@ function AuctionsPage() {
     };
   }, []);
 
+  const liveCount = list.filter((a) => !a.ended).length;
+
   const filtered = list.filter(
-    (a) => (cat === "All" || a.category === cat) && (cond === "All" || a.condition === cond),
+    (a) => (cat === "All" || a.category === cat) && (cond === "All" || a.condition === cond) && (status === "live" ? !a.ended : a.ended),
   );
 
   return (
@@ -83,7 +87,7 @@ function AuctionsPage() {
       <section className="pt-28 pb-12 px-6 border-b border-border bg-surface">
         <div className="mx-auto max-w-7xl">
           <span className="text-xs font-semibold uppercase tracking-widest text-primary">
-            {list.length} auctions live right now
+            {liveCount} auction{liveCount !== 1 ? "s" : ""} live right now
           </span>
 
           <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
@@ -141,6 +145,29 @@ function AuctionsPage() {
                 {c}
               </button>
             ))}
+          </div>
+
+          <div className="flex gap-2 mb-6">
+            <button
+              onClick={() => setStatus("live")}
+              className={`rounded-full px-5 py-1.5 text-sm font-medium transition ${
+                status === "live"
+                  ? "bg-green-600 text-white"
+                  : "bg-muted text-muted-foreground hover:bg-accent"
+              }`}
+            >
+              Live ({liveCount})
+            </button>
+            <button
+              onClick={() => setStatus("ended")}
+              className={`rounded-full px-5 py-1.5 text-sm font-medium transition ${
+                status === "ended"
+                  ? "bg-muted-foreground text-background"
+                  : "bg-muted text-muted-foreground hover:bg-accent"
+              }`}
+            >
+              Ended
+            </button>
           </div>
 
           <p className="mb-6 text-sm text-muted-foreground">

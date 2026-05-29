@@ -2,41 +2,27 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
 const JWT_SECRET = process.env.JWT_SECRET || "cyclehub-secret-key-change-in-production";
-const ADMIN_EMAILS = new Set(
-  (process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean),
-);
 
 export interface AuthRequest extends Request {
-  userId?: number;
+  studentId?: string;
   userRole?: string;
 }
 
-export function generateToken(personId: number, role: string = "student"): string {
-  return jwt.sign({ personId, role }, JWT_SECRET, { expiresIn: "7d" });
+export function generateToken(studentId: string, role: string = "student"): string {
+  return jwt.sign({ studentId, role }, JWT_SECRET, { expiresIn: "7d" });
 }
 
-export function verifyToken(token: string): { personId: number; role: string } | null {
+export function verifyToken(token: string): { studentId: string; role: string } | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as { personId: number; role: string };
+    return jwt.verify(token, JWT_SECRET) as { studentId: string; role: string };
   } catch {
     return null;
   }
 }
 
-export function getUserRole(email?: string | null): string {
-  if (!email) {
-    return "student";
-  }
-
-  return ADMIN_EMAILS.has(email.trim().toLowerCase()) ? "admin" : "student";
-}
-
 export function authMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
-  
+
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return res.status(401).json({ message: "No token provided" });
   }
@@ -48,7 +34,7 @@ export function authMiddleware(req: AuthRequest, res: Response, next: NextFuncti
     return res.status(401).json({ message: "Invalid or expired token" });
   }
 
-  req.userId = decoded.personId;
+  req.studentId = decoded.studentId;
   req.userRole = decoded.role;
   next();
 }

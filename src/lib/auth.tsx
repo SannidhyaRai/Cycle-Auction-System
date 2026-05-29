@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { API_URL } from "./config";
 
 interface User {
-  id: number;
+  id: string;
   name: string;
   email: string;
   rollNumber: string;

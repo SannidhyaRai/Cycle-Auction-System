@@ -1,7 +1,7 @@
 "use client";
 
 import { API_URL } from "@/lib/config";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -224,27 +224,29 @@ function AdminPage() {
           <section className="mt-8 grid gap-5">
             {auctions.map((auction) => (
               <article key={auction.id} className="rounded-3xl border border-border bg-card p-6 shadow-sm shadow-foreground/5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">
-                      Auction #{auction.id}
-                    </p>
-                    <h2 className="mt-2 font-heading text-2xl font-bold text-foreground">{auction.title}</h2>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Seller: {auction.seller} | Ends: {new Date(auction.endTime).toLocaleString()}
-                    </p>
+                <Link to="/auctions/$id" params={{ id: String(auction.id) }} className="block">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">
+                        Auction #{auction.id}
+                      </p>
+                      <h2 className="mt-2 font-heading text-2xl font-bold text-foreground">{auction.title}</h2>
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Seller: {auction.seller} | Ends: {new Date(auction.endTime).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-background px-4 py-3 text-sm text-muted-foreground">
+                      <p>Current bid: <span className="font-semibold text-foreground">₹{auction.currentBid.toLocaleString()}</span></p>
+                      <p className="mt-1">Bids: {auction.bids} | Complaints: {auction.complaintCount}</p>
+                      <p className="mt-1">
+                        Winner preview:{" "}
+                        <span className="font-semibold text-foreground">
+                          {auction.highestBidder ? `${auction.highestBidder.name} (₹${auction.highestBidder.amount.toLocaleString()})` : "No bids yet"}
+                        </span>
+                      </p>
+                    </div>
                   </div>
-                  <div className="rounded-2xl bg-background px-4 py-3 text-sm text-muted-foreground">
-                    <p>Current bid: <span className="font-semibold text-foreground">₹{auction.currentBid.toLocaleString()}</span></p>
-                    <p className="mt-1">Bids: {auction.bids} | Complaints: {auction.complaintCount}</p>
-                    <p className="mt-1">
-                      Winner preview:{" "}
-                      <span className="font-semibold text-foreground">
-                        {auction.highestBidder ? `${auction.highestBidder.name} (₹${auction.highestBidder.amount.toLocaleString()})` : "No bids yet"}
-                      </span>
-                    </p>
-                  </div>
-                </div>
+                </Link>
 
                 <div className="mt-5 flex flex-wrap items-center gap-3">
                   <span className={`rounded-full px-3 py-1 text-xs font-bold ${auction.ended ? "bg-amber/15 text-amber-foreground" : "bg-emerald-500/15 text-emerald-700"}`}>
@@ -270,56 +272,69 @@ function AdminPage() {
             ) : (
               complaints.map((complaint) => (
                 <article key={complaint.id} className="rounded-3xl border border-border bg-card p-6 shadow-sm shadow-foreground/5">
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">
-                        Complaint #{complaint.id}
-                      </p>
-                      <h2 className="mt-2 font-heading text-2xl font-bold text-foreground">{complaint.auctionTitle}</h2>
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        Reporter: {complaint.reporter} ({complaint.reporterEmail})
-                        {complaint.createdAt ? ` | Filed: ${new Date(complaint.createdAt).toLocaleString()}` : ""}
-                      </p>
+                  <Link to="/auctions/$id" params={{ id: String(complaint.auctionId) }} className="block">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">
+                          Complaint #{complaint.id}
+                        </p>
+                        <h2 className="mt-2 font-heading text-2xl font-bold text-foreground">{complaint.auctionTitle}</h2>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                          Reporter: {complaint.reporter} ({complaint.reporterEmail})
+                          {complaint.createdAt ? ` | Filed: ${new Date(complaint.createdAt).toLocaleString()}` : ""}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-background px-3 py-1 text-xs font-bold text-foreground">
+                        {complaint.status}
+                      </span>
                     </div>
-                    <span className="rounded-full bg-background px-3 py-1 text-xs font-bold text-foreground">
-                      {complaint.status}
-                    </span>
-                  </div>
+                  </Link>
 
                   <div className="mt-5 rounded-2xl bg-background p-4 text-sm text-foreground">
                     {complaint.description}
                   </div>
 
-                  <textarea
-                    value={responseDrafts[complaint.id] ?? ""}
-                    onChange={(e) => setResponseDrafts((prev) => ({ ...prev, [complaint.id]: e.target.value }))}
-                    placeholder="Write an admin response..."
-                    className="mt-4 min-h-28 w-full rounded-2xl border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                  />
+                  {complaint.adminResponse && (
+                    <div className="mt-4 rounded-2xl bg-primary/5 p-4 text-sm text-foreground border border-primary/20">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-1">Admin Response</p>
+                      {complaint.adminResponse}
+                    </div>
+                  )}
 
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    <button
-                      onClick={() => updateComplaint(complaint.id, "UNDER_REVIEW")}
-                      disabled={actingComplaintId === complaint.id}
-                      className="rounded-lg border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
-                    >
-                      Mark Under Review
-                    </button>
-                    <button
-                      onClick={() => updateComplaint(complaint.id, "RESOLVED")}
-                      disabled={actingComplaintId === complaint.id}
-                      className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-teal-dark disabled:opacity-50"
-                    >
-                      {actingComplaintId === complaint.id ? "Saving..." : "Resolve"}
-                    </button>
-                    <button
-                      onClick={() => updateComplaint(complaint.id, "DISMISSED")}
-                      disabled={actingComplaintId === complaint.id}
-                      className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-50"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
+                  {complaint.status === "OPEN" || complaint.status === "UNDER_REVIEW" ? (
+                    <>
+                      <textarea
+                        value={responseDrafts[complaint.id] ?? ""}
+                        onChange={(e) => setResponseDrafts((prev) => ({ ...prev, [complaint.id]: e.target.value }))}
+                        placeholder="Write an admin response..."
+                        className="mt-4 min-h-28 w-full rounded-2xl border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                      />
+
+                      <div className="mt-4 flex flex-wrap gap-3">
+                        <button
+                          onClick={() => updateComplaint(complaint.id, "UNDER_REVIEW")}
+                          disabled={actingComplaintId === complaint.id}
+                          className="rounded-lg border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
+                        >
+                          Mark Under Review
+                        </button>
+                        <button
+                          onClick={() => updateComplaint(complaint.id, "RESOLVED")}
+                          disabled={actingComplaintId === complaint.id}
+                          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-teal-dark disabled:opacity-50"
+                        >
+                          {actingComplaintId === complaint.id ? "Saving..." : "Resolve"}
+                        </button>
+                        <button
+                          onClick={() => updateComplaint(complaint.id, "DISMISSED")}
+                          disabled={actingComplaintId === complaint.id}
+                          className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-50"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </>
+                  ) : null}
 
                   {complaint.resolvedAt && (
                     <p className="mt-4 text-xs text-muted-foreground">

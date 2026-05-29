@@ -1,0 +1,21 @@
+node:internal/url:1484
+    throw new ERR_INVALID_FILE_URL_PATH('must be absolute', url);
+          ^
+
+TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute
+    at getPathFromURLWin32 (node:internal/url:1484:11)
+    at fileURLToPath (node:internal/url:1609:35)
+    at finalizeResolution (node:internal/modules/esm/resolve:244:12)
+    at moduleResolve (node:internal/modules/esm/resolve:865:10)
+    at defaultResolve (node:internal/modules/esm/resolve:991:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:719:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:736:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:765:52)
+    at #resolve (node:internal/modules/esm/loader:701:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:621:35) {
+  code: 'ERR_INVALID_FILE_URL_PATH',
+  input: 'file:///node_modules/tsx/dist/loader.mjs',
+  module: 'file:///C:/Users/Sannidhya%20Rai/Desktop/Project/Cycle-Auction-System/backend/'
+}
+
+Node.js v24.14.1

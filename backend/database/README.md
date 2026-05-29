@@ -1,19 +1,10 @@
-# Database Initialization & Migrations
+# Database
 
-This folder contains the SQL files used by `backend/src/scripts/initDb.ts`.
+## schema.sql
 
-## Files
+The complete database schema for the Cycle Auction System.
 
-- `01_initial_schema.sql`
-  Creates the latest full schema for a brand-new database.
-- `02_admin_support.sql`
-  Adds admin moderation fields for older databases that were created before admin features existed.
-- `03_notifications_and_winner.sql`
-  Adds winner tracking and notifications for older databases.
-- `sample_queries.sql`
-  Manual API examples. Not executed by the migration runner.
-
-## How `db:init` Works
+### Run
 
 From the `backend/` folder:
 
@@ -21,38 +12,22 @@ From the `backend/` folder:
 npm run db:init
 ```
 
-The runner:
+## Tables
 
-1. reads every `.sql` file in `backend/database/`
-2. ignores `sample_queries.sql`
-3. runs files in filename order
+| Table | Description |
+|---|---|
+| `student` | User accounts — id, name, email, contact, password, hostel, branch, year, is_admin |
+| `cycle` | Cycle details with owner FK to student |
+| `auction` | Auction listings with end tracking and winner |
+| `bids` | Bid records FK to student and auction |
+| `cycle_photos` | Photo URLs per cycle |
+| `payment` | Payment records FK to student and auction |
+| `complaints` | Complaint records FK to student and auction |
+| `cycle_status_history` | Audit log of cycle status changes |
+| `notifications` | User notifications FK to student |
 
-## Why Duplicate Messages Can Happen
+## Notes
 
-This project intentionally keeps:
-
-- one full latest schema for fresh installs
-- additive follow-up SQL files for older databases
-
-So on a fresh database:
-
-- `01_initial_schema.sql` creates the newest columns and tables
-- later migration files may try to add the same fields again
-
-That is expected. The migration runner is tolerant by design.
-
-## Required Environment Variables
-
-Example `backend/.env`:
-
-```env
-DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=mydb
-DB_USER=root
-DB_PASSWORD=your_mysql_password
-PORT=4000
-JWT_SECRET=replace_this_with_a_long_secret
-ADMIN_EMAILS=admin@snu.edu.in
-PUBLIC_BACKEND_URL=http://localhost:4000
-```
+- `is_admin` is stored in the `student` table — no need for ADMIN_EMAILS in `.env`
+- All user FKs point to `student.student_id` (10-digit varchar)
+- `student_id` is the primary key everywhere — no separate `person` table

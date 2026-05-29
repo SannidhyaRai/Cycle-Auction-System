@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
-import { ArrowUpRight, Clock, ChevronRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import heroCycle from "@/assets/hero-cycle.jpg";
 
 export function HeroSection() {
   return (
@@ -82,92 +81,18 @@ export function HeroSection() {
               ))}
             </div>
             <p className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">500+</span> Shiv Nadar University students already bidding
+              <span className="font-semibold text-foreground">100+</span> Shiv Nadar University students already bidding
             </p>
           </motion.div>
         </div>
-
-        {/* Right — Hero auction card */}
-        <motion.div
-          className="relative flex-1 max-w-lg w-full"
-          initial={{ opacity: 0, x: 40 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.7, delay: 0.3 }}
-        >
-          <div className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5 overflow-hidden">
-            <div className="relative">
-              <img
-                src={heroCycle}
-                alt="Trek FX3 Disc — 2023"
-                width={800}
-                height={600}
-                className="h-56 w-full object-cover"
-              />
-              <span className="absolute left-3 top-3 rounded-md bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">
-                New
-              </span>
-              <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-md bg-foreground/80 px-2.5 py-1 text-xs font-bold text-background">
-                <span className="h-1.5 w-1.5 rounded-full bg-live animate-pulse" />
-                LIVE
-              </span>
-            </div>
-
-            <div className="p-5 space-y-4">
-              <div>
-                <p className="text-xs text-muted-foreground">
-                  Listed by Arjun K. • <span className="text-primary font-medium">SNU Verified</span>
-                </p>
-                <h3 className="font-heading text-lg font-bold text-card-foreground mt-0.5">
-                  Trek FX3 Disc — 2023
-                </h3>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-xs text-muted-foreground">Auction ends in</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {[
-                  { val: "01", label: "HRS" },
-                  { val: "29", label: "MIN" },
-                  { val: "59", label: "SEC" },
-                ].map((t, i) => (
-                  <div key={t.label} className="flex items-center gap-2">
-                    <div className="flex flex-col items-center rounded-lg bg-primary px-3 py-2">
-                      <span className="font-heading text-lg font-bold text-primary-foreground leading-none">
-                        {t.val}
-                      </span>
-                      <span className="text-[10px] text-primary-foreground/70 uppercase">
-                        {t.label}
-                      </span>
-                    </div>
-                    {i < 2 && <span className="text-lg font-bold text-muted-foreground">:</span>}
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex items-end justify-between pt-1">
-                <div>
-                  <p className="text-xs text-muted-foreground">Current Bid</p>
-                  <p className="font-heading text-2xl font-bold text-amber">₹8,500</p>
-                  <p className="text-xs text-muted-foreground">12 bids</p>
-                </div>
-                <button className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-teal-dark">
-                  Place Bid →
-                </button>
-              </div>
-            </div>
-          </div>
-        </motion.div>
       </div>
 
       {/* Stats bar */}
       <div className="border-y border-border bg-surface">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-6 py-6 md:grid-cols-4">
           {[
-            { value: "500+", label: "Active Students" },
-            { value: "200+", label: "Cycles Sold" },
+            { value: "100+", label: "Active Students" },
+            { value: "50+", label: "Cycles Sold" },
             { value: "SNU", label: "Verified Platform" },
             { value: "₹2L+", label: "Total Traded" },
           ].map((stat) => (

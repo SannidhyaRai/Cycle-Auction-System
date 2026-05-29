@@ -59,59 +59,71 @@ function MyListingsPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {listings.map((listing: any) => (
-              <div key={listing.cycleId} className="rounded-2xl border border-border bg-card p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="font-heading text-lg font-bold">{listing.brand} {listing.model}</h3>
-                    <p className="text-sm text-muted-foreground">{listing.age} years old</p>
+            {listings.map((listing: any) => {
+              const cardContent = (
+                <>
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="font-heading text-lg font-bold">{listing.brand} {listing.model}</h3>
+                      <p className="text-sm text-muted-foreground">{listing.age} years old</p>
+                    </div>
+                    {listing.hasAuction ? (
+                      listing.hasEnded ? (
+                        <span className="px-3 py-1 rounded-full bg-amber/15 text-amber-foreground text-sm font-medium">
+                          Auction Ended
+                        </span>
+                      ) : (
+                        <span className="px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-medium">
+                          Live Auction
+                        </span>
+                      )
+                    ) : (
+                      <span className="px-3 py-1 rounded-full bg-muted text-muted-foreground text-sm font-medium">
+                        No Auction Yet
+                      </span>
+                    )}
                   </div>
                   {listing.hasAuction ? (
-                    listing.hasEnded ? (
-                      <span className="px-3 py-1 rounded-full bg-amber/15 text-amber-foreground text-sm font-medium">
-                        Auction Ended
-                      </span>
-                    ) : (
-                      <span className="px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-medium">
-                        Live Auction
-                      </span>
-                    )
+                    <div className="grid grid-cols-3 gap-4">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Current Bid</p>
+                        <p className="font-bold text-lg">₹{listing.currentBid.toLocaleString()}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Bids Received</p>
+                        <p className="font-bold text-lg flex items-center gap-1">
+                          <Users className="h-4 w-4" />
+                          {listing.bidCount}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Ends</p>
+                        <p className="font-bold text-sm">{listing.endTime}</p>
+                      </div>
+                    </div>
                   ) : (
-                    <span className="px-3 py-1 rounded-full bg-muted text-muted-foreground text-sm font-medium">
-                      No Auction Yet
-                    </span>
+                    <Link to="/sell" className="inline-block bg-primary px-4 py-2 rounded-lg text-white text-sm font-medium hover:bg-teal-600">
+                      Create Auction
+                    </Link>
                   )}
+                  {listing.hasAuction && listing.hasEnded && (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      {listing.winnerName ? `Winner declared: ${listing.winnerName}.` : "Auction ended without a winner."}
+                    </p>
+                  )}
+                </>
+              );
+
+              return listing.hasAuction && listing.auctionId ? (
+                <Link key={listing.cycleId} to="/auctions/$id" params={{ id: String(listing.auctionId) }} className="block rounded-2xl border border-border bg-card p-6 hover:bg-muted transition-colors">
+                  {cardContent}
+                </Link>
+              ) : (
+                <div key={listing.cycleId} className="rounded-2xl border border-border bg-card p-6">
+                  {cardContent}
                 </div>
-                {listing.hasAuction ? (
-                  <div className="grid grid-cols-3 gap-4">
-                    <div>
-                      <p className="text-xs text-muted-foreground">Current Bid</p>
-                      <p className="font-bold text-lg">₹{listing.currentBid.toLocaleString()}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Bids Received</p>
-                      <p className="font-bold text-lg flex items-center gap-1">
-                        <Users className="h-4 w-4" />
-                        {listing.bidCount}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Ends</p>
-                      <p className="font-bold text-sm">{listing.endTime}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <Link to="/sell" className="inline-block bg-primary px-4 py-2 rounded-lg text-white text-sm font-medium hover:bg-teal-600">
-                    Create Auction
-                  </Link>
-                )}
-                {listing.hasAuction && listing.hasEnded && (
-                  <p className="mt-4 text-sm text-muted-foreground">
-                    {listing.winnerName ? `Winner declared: ${listing.winnerName}.` : "Auction ended without a winner."}
-                  </p>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

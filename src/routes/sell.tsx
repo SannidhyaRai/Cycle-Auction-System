@@ -26,6 +26,8 @@ function SellPage() {
   const [step, setStep] = useState(0);
   const [photos, setPhotos] = useState<{ url: string; name: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [customYear, setCustomYear] = useState(false);
+  const [customBrand, setCustomBrand] = useState(false);
   const [form, setForm] = useState({
     title: "", brand: "", model: "", year: "", category: "", condition: "",
     color: "", wheel: "", gears: "", brakes: "", weight: "",
@@ -181,17 +183,33 @@ function SellPage() {
                   </Field>
                   <div className="grid gap-5 md:grid-cols-2">
                     <Field label="Brand*">
-                      <select value={form.brand} onChange={(e) => update("brand", e.target.value)} className={inputCls}>
-                        <option value="">Select brand</option>
-                        {["Trek","Giant","Firefox","Hero","BSA","Lectro","Decathlon","Scott","Merida","Other"].map(b=>(<option key={b}>{b}</option>))}
-                      </select>
+                      {customBrand ? (
+                        <input value={form.brand} onChange={(e) => update("brand", e.target.value)} placeholder="Type brand name" autoFocus className={inputCls} />
+                      ) : (
+                        <select value={form.brand} onChange={(e) => { const v = e.target.value; if (v === "Other") { setCustomBrand(true); update("brand", ""); } else { update("brand", v); } }} className={inputCls}>
+                          <option value="">Select brand</option>
+                          {["Trek","Giant","Firefox","Hero","BSA","Lectro","Decathlon","Scott","Merida","Other"].map(b=>(<option key={b}>{b}</option>))}
+                        </select>
+                      )}
                     </Field>
                     <Field label="Model"><input value={form.model} onChange={(e) => update("model", e.target.value)} className={inputCls} /></Field>
                     <Field label="Year*">
-                      <select value={form.year} onChange={(e) => update("year", e.target.value)} className={inputCls}>
-                        <option value="">Select year</option>
-                        {["2024","2023","2022","2021","2020","2019","2018","Older"].map(y=>(<option key={y}>{y}</option>))}
-                      </select>
+                      {customYear ? (
+                        <input
+                          value={form.year}
+                          onChange={(e) => update("year", e.target.value)}
+                          placeholder="Type year"
+                          type="number"
+                          autoFocus
+                          className={inputCls}
+                        />
+                      ) : (
+                        <select value={form.year} onChange={(e) => { const v = e.target.value; if (v === "Older") { setCustomYear(true); update("year", ""); } else { update("year", v); } }} className={inputCls}>
+                          <option value="">Select year</option>
+                          {["2026","2025","2024","2023","2022","2021","2020"].map(y=>(<option key={y}>{y}</option>))}
+                          <option value="Older">Older</option>
+                        </select>
+                      )}
                     </Field>
                     <Field label="Category*">
                       <select value={form.category} onChange={(e) => update("category", e.target.value)} className={inputCls}>

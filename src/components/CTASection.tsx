@@ -16,7 +16,7 @@ export function CTASection() {
             Your next ride is one bid away.
           </h2>
           <p className="mx-auto mt-4 max-w-lg text-sm text-background/60 leading-relaxed">
-            Join 500+ Shiv Nadar University students already buying and selling
+            Join 100+ Shiv Nadar University students already buying and selling
             cycles on campus. Register free, start bidding today.
           </p>
 

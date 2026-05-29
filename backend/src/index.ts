@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import express, { Request, Response } from "express";
 import cors from "cors";
 import { pool } from "./db.js";
-import { adminMiddleware, authMiddleware, AuthRequest, generateToken, getUserRole } from "./auth.js";
+import { adminMiddleware, authMiddleware, AuthRequest, generateToken } from "./auth.js";
 import bcrypt from "bcryptjs";
 import multer from "multer";
 import path from "path";
@@ -14,7 +14,6 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Serve uploaded files
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 const storage = multer.diskStorage({
@@ -32,7 +31,7 @@ const storage = multer.diskStorage({
   }
 });
 
-const upload = multer({ 
+const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req: any, file: any, cb: any) => {
@@ -52,7 +51,6 @@ const MIN_BID_INCREMENT = 100;
 const toPublicUploadUrl = (photoUrl?: string | null) => {
   if (!photoUrl) return null;
   if (/^https?:\/\//i.test(photoUrl)) return photoUrl;
-
   const filename = String(photoUrl).replace(/^\/?uploads\//, "");
   return `${PUBLIC_BACKEND_URL}/uploads/${filename}`;
 };
@@ -70,13 +68,13 @@ const auctionToResponse = (row: any) => {
     id: String(row.auction_id),
     cycleId: Number(row.cycleId ?? 0),
     title: `${row.brand ?? "Bike"} ${row.model ?? ""}`.trim(),
-    brand: row.brand ?? "Unknown",
-    year: row.age ? new Date().getFullYear() - row.age : new Date().getFullYear(),
-    category: "City",
+    brand: row.brand ?? "Unknown Brand",
+    year: row.age ?? "Unknown year of makeing",
+    category: row.category ?? "Unknown category",
     condition: row.age === 0 ? "New" : row.age === 1 ? "Like New" : "Good",
     seller: row.sellerName ?? "Seller",
     sellerInitial: row.sellerName ? String(row.sellerName).trim().charAt(0).toUpperCase() : "S",
-    winnerId: row.winner_id ? Number(row.winner_id) : null,
+    winnerId: row.winner_id ?? null,
     winnerName: row.winnerName ?? null,
     timeLeft: `${hours}h ${minutes}m`,
     currentBid,
@@ -93,23 +91,22 @@ const auctionToResponse = (row: any) => {
       gears: row.gear_count ?? "Unknown",
       brakes: row.brake_type ?? "Unknown",
       wheel: row.frame_size ?? "Standard",
-      weight: row.age ? `${12 + row.age * 0.4} kg` : "12.5 kg",
-      color: row.colour ?? "Unknown",
+      weight: row.weight ? `${row.weight} kg` : null,
+      colour: row.colour ?? "Unknown",
     },
   };
 };
 
 const getHighestBidder = async (auctionId: number) => {
   const [rows] = await pool.query(
-    `SELECT b.amount, b.bid_time, p.person_id, p.name
+    `SELECT b.amount, b.bid_time, s.student_id, s.name
      FROM bids b
-     JOIN person p ON p.person_id = b.bidder_id
+     JOIN student s ON s.student_id = b.bidder_id
      WHERE b.auction_id = ?
      ORDER BY b.amount DESC, b.bid_time ASC
      LIMIT 1`,
     [auctionId],
   );
-
   return (rows as any[])[0] ?? null;
 };
 
@@ -139,7 +136,7 @@ const serializeNotification = (row: any) => ({
 });
 
 const createNotification = async (
-  personId: number,
+  studentId: string,
   title: string,
   message: string,
   type: string,
@@ -147,9 +144,9 @@ const createNotification = async (
   complaintId?: number | null,
 ) => {
   await pool.query(
-    `INSERT INTO notifications (title, message, type, person_id, auction_id, complaint_id)
+    `INSERT INTO notifications (title, message, type, student_id, auction_id, complaint_id)
      VALUES (?, ?, ?, ?, ?, ?)`,
-    [title, message, type, personId, auctionId ?? null, complaintId ?? null],
+    [title, message, type, studentId, auctionId ?? null, complaintId ?? null],
   );
 };
 
@@ -175,18 +172,27 @@ app.get("/api/health", (req, res) => {
 app.get("/api/auctions", async (req, res) => {
   try {
     const [rows] = await pool.query(
-      'SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, c.cycle_id AS cycleId, c.brand, c.model, c.age, c.colour, c.gear_count, c.brake_type, c.frame_size, c.description, p.name AS sellerName, COUNT(b.bid_id) AS bidCount '
-      + ', a.winner_id, winner.name AS winnerName '
-      + 'FROM auction a '
-      + 'JOIN cycle c ON a.cycle_id = c.cycle_id '
-      + 'JOIN person p ON c.owner_id = p.person_id '
-      + 'LEFT JOIN person winner ON winner.person_id = a.winner_id '
-      + 'LEFT JOIN bids b ON b.auction_id = a.auction_id '
-      + 'GROUP BY a.auction_id',
+      `SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, c.cycle_id AS cycleId,
+              c.brand, c.model, c.category, c.age, c.colour, c.gear_count, c.brake_type, c.frame_size, c.weight, c.description,
+              s.name AS sellerName, COUNT(b.bid_id) AS bidCount,
+              a.winner_id, winner.name AS winnerName
+       FROM auction a
+       JOIN cycle c ON a.cycle_id = c.cycle_id
+       JOIN student s ON c.owner_id = s.student_id
+       LEFT JOIN student winner ON winner.student_id = a.winner_id
+       LEFT JOIN bids b ON b.auction_id = a.auction_id
+       GROUP BY a.auction_id`,
     );
 
     const auctions = await Promise.all((rows as any[]).map(async (row) => {
       const auction = auctionToResponse(row);
+      if (auction.ended && !auction.winnerId && auction.bids > 0) {
+        const highest = await getHighestBidder(Number(row.auction_id));
+        if (highest) {
+          auction.winnerId = highest.student_id;
+          auction.winnerName = highest.name;
+        }
+      }
       try {
         const cycleId = row.cycleId;
         const [photos] = await pool.query(
@@ -217,14 +223,16 @@ app.get("/api/auctions", async (req, res) => {
 app.get("/api/auctions/:id", async (req, res) => {
   try {
     const [rows] = await pool.query(
-      'SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, c.cycle_id AS cycleId, c.brand, c.model, c.age, c.colour, c.gear_count, c.brake_type, c.frame_size, c.description, p.name AS sellerName, COUNT(b.bid_id) AS bidCount, a.winner_id, winner.name AS winnerName '
-      + 'FROM auction a '
-      + 'JOIN cycle c ON a.cycle_id = c.cycle_id '
-      + 'JOIN person p ON c.owner_id = p.person_id '
-      + 'LEFT JOIN person winner ON winner.person_id = a.winner_id '
-      + 'LEFT JOIN bids b ON b.auction_id = a.auction_id '
-      + 'WHERE a.auction_id = ? '
-      + 'GROUP BY a.auction_id',
+      `SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, c.cycle_id AS cycleId,
+              c.brand, c.model, c.category, c.age, c.colour, c.gear_count, c.brake_type, c.frame_size, c.weight, c.description,
+              s.name AS sellerName, COUNT(b.bid_id) AS bidCount, a.winner_id, winner.name AS winnerName
+       FROM auction a
+       JOIN cycle c ON a.cycle_id = c.cycle_id
+       JOIN student s ON c.owner_id = s.student_id
+       LEFT JOIN student winner ON winner.student_id = a.winner_id
+       LEFT JOIN bids b ON b.auction_id = a.auction_id
+       WHERE a.auction_id = ?
+       GROUP BY a.auction_id`,
       [req.params.id],
     );
 
@@ -233,7 +241,28 @@ app.get("/api/auctions/:id", async (req, res) => {
     }
 
     const auction = auctionToResponse((rows as any[])[0]);
-    
+    if (auction.ended && !auction.winnerId && auction.bids > 0) {
+      const highest = await getHighestBidder(Number(req.params.id));
+      if (highest) {
+        await pool.query(
+          "UPDATE auction SET winner_id = ? WHERE auction_id = ?",
+          [highest.student_id, req.params.id],
+        );
+        auction.winnerId = highest.student_id;
+        auction.winnerName = highest.name;
+
+        const [cycleRows] = await pool.query(
+          "SELECT c.brand, c.model, c.owner_id AS sellerId FROM cycle c JOIN auction a ON a.cycle_id = c.cycle_id WHERE a.auction_id = ?",
+          [req.params.id],
+        );
+        const cycle = (cycleRows as any[])[0];
+        const title = `${cycle.brand ?? "Bike"} ${cycle.model ?? ""}`.trim();
+
+        await createNotification(highest.student_id, "You won an auction", `You won ${title} with a bid of ₹${Number(highest.amount).toLocaleString()}.`, "AUCTION_WON", Number(req.params.id), null);
+        await createNotification(cycle.sellerId, "Auction ended", `${title} ended at ₹${Number(highest.amount).toLocaleString()}. Winner: ${highest.name}.`, "AUCTION_ENDED_SELLER", Number(req.params.id), null);
+      }
+    }
+
     try {
       const [photos] = await pool.query(
         "SELECT photo_url FROM cycle_photos WHERE cycle_id = ? ORDER BY photo_id",
@@ -251,12 +280,12 @@ app.get("/api/auctions/:id", async (req, res) => {
     }
 
     const [bids] = await pool.query(
-      'SELECT b.amount, b.bid_time, p.name AS bidderName '
-      + 'FROM bids b '
-      + 'JOIN person p ON b.bidder_id = p.person_id '
-      + 'WHERE b.auction_id = ? '
-      + 'ORDER BY b.bid_time DESC '
-      + 'LIMIT 5',
+      `SELECT b.amount, b.bid_time, s.name AS bidderName
+       FROM bids b
+       JOIN student s ON b.bidder_id = s.student_id
+       WHERE b.auction_id = ?
+       ORDER BY b.bid_time DESC
+       LIMIT 5`,
       [req.params.id],
     );
 
@@ -268,12 +297,12 @@ app.get("/api/auctions/:id", async (req, res) => {
 });
 
 app.post("/api/auctions/:id/bids", authMiddleware, async (req: AuthRequest, res: Response) => {
-  const personId = req.userId;
+  const studentId = req.studentId;
   const auctionId = Number(req.params.id);
   const { amount } = req.body;
 
   if (!amount) {
-    return res.status(400).json({ message: "personId and amount are required" });
+    return res.status(400).json({ message: "Amount is required" });
   }
 
   try {
@@ -307,8 +336,14 @@ app.post("/api/auctions/:id/bids", authMiddleware, async (req: AuthRequest, res:
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      await connection.query('INSERT INTO bids (amount, bidder_id, auction_id) VALUES (?, ?, ?)', [bidAmount, personId, auctionId]);
-      await connection.query('UPDATE auction SET current_bid = ? WHERE auction_id = ?', [bidAmount, auctionId]);
+      await connection.query(
+        'INSERT INTO bids (amount, bidder_id, auction_id) VALUES (?, ?, ?)',
+        [bidAmount, studentId, auctionId]
+      );
+      await connection.query(
+        'UPDATE auction SET current_bid = ? WHERE auction_id = ?',
+        [bidAmount, auctionId]
+      );
       await connection.commit();
     } catch (error) {
       await connection.rollback();
@@ -325,7 +360,7 @@ app.post("/api/auctions/:id/bids", authMiddleware, async (req: AuthRequest, res:
 });
 
 app.post("/api/auctions/:id/complaints", authMiddleware, async (req: AuthRequest, res: Response) => {
-  const personId = req.userId;
+  const studentId = req.studentId;
   const auctionId = Number(req.params.id);
   const description = String(req.body.description || "").trim();
 
@@ -348,13 +383,26 @@ app.post("/api/auctions/:id/complaints", authMiddleware, async (req: AuthRequest
     }
 
     const [result] = await pool.query(
-      "INSERT INTO complaints (description, status, auction_id, person_id) VALUES (?, 'OPEN', ?, ?)",
-      [description, auctionId, personId],
+      "INSERT INTO complaints (description, status, auction_id, student_id) VALUES (?, 'OPEN', ?, ?)",
+      [description, auctionId, studentId],
     );
+
+    const complaintId = (result as any).insertId;
+
+    const [adminRows] = await pool.query(
+      "SELECT student_id FROM student WHERE is_admin = 1"
+    );
+    for (const admin of (adminRows as any[])) {
+      await pool.query(
+        `INSERT INTO notifications (title, message, type, student_id, auction_id, complaint_id)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        ["New complaint filed", description, "COMPLAINT_NEW", admin.student_id, auctionId, complaintId],
+      );
+    }
 
     res.status(201).json({
       success: true,
-      complaintId: (result as any).insertId,
+      complaintId,
       message: "Complaint submitted successfully",
     });
   } catch (error) {
@@ -374,66 +422,53 @@ app.post("/api/register", async (req, res) => {
     return res.status(400).json({ message: "Only @snu.edu.in emails are allowed" });
   }
 
-  console.log("[REGISTER] Starting registration for:", email);
-
-  const connection = await pool.getConnection();
   try {
-    await connection.beginTransaction();
-
-    const [existing] = await connection.query(
-      "SELECT person_id FROM person WHERE email = ?",
+    const [existing] = await pool.query(
+      "SELECT student_id FROM student WHERE email = ?",
       [email]
     );
 
     if ((existing as any[]).length > 0) {
-      await connection.rollback();
       return res.status(400).json({ message: "Email already registered" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    console.log("[REGISTER] Query: INSERT INTO person (name, email, contact_number, password_hash) VALUES (?, ?, ?, ?)");
-    console.log("[REGISTER] Params:", { name, email, contact });
-    const [personResult] = await connection.query(
-      "INSERT INTO person (name, email, contact_number, password_hash) VALUES (?, ?, ?, ?)",
-      [name, email, contact, hashedPassword]
+    await pool.query(
+      `INSERT INTO student (student_id, name, email, contact_number, password_hash, branch, year, hostel)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [rollNumber, name, email, contact, hashedPassword, branch, year, hostel || null]
     );
-    console.log("[REGISTER] Person insert result:", personResult);
-    const personId = (personResult as any).insertId;
-    console.log("[REGISTER] Inserted Person with ID:", personId);
 
-    console.log("[REGISTER] Inserting into Student table...");
-    console.log("[REGISTER] Query: INSERT INTO student (student_id, person_id, branch, year, hostel) VALUES (?, ?, ?, ?, ?)");
-    console.log("[REGISTER] Student Params:", { personId, rollNumber, branch, year, hostel });
-    try {
-      await connection.query(
-        "INSERT INTO student (student_id, person_id, branch, year, hostel) VALUES (?, ?, ?, ?, ?)",
-        [rollNumber, personId, branch, year, hostel || null]
-      );
-      console.log("[REGISTER] Inserted Student record");
-    } catch (studentError: any) {
-      console.error("[REGISTER] Student insert error:", studentError.message);
-      throw studentError;
-    }
+    const [userRows] = await pool.query(
+      "SELECT student_id AS id, name, email, contact_number AS Contact, branch, year, hostel, is_admin AS isAdmin FROM student WHERE student_id = ?",
+      [rollNumber]
+    );
 
-    await connection.commit();
-    console.log("[REGISTER] Transaction committed successfully");
-
-    const role = getUserRole(email);
-    const token = generateToken(personId, role);
+    const user = (userRows as any[])[0];
+    const role = user.isAdmin ? "admin" : "student";
+    const token = generateToken(rollNumber, role);
 
     res.json({
       success: true,
       message: "Registration successful",
-      user: { id: personId, name, email, rollNumber, branch, year, hostel, role, isAdmin: role === "admin" },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        contact: user.Contact,
+        rollNumber: user.id,
+        branch: user.branch,
+        year: user.year,
+        hostel: user.hostel,
+        role,
+        isAdmin: role === "admin",
+      },
       token,
     });
   } catch (error) {
     console.error("[REGISTER] Error:", error);
-    await connection.rollback();
     res.status(500).json({ message: "Registration failed" });
-  } finally {
-    connection.release();
   }
 });
 
@@ -448,33 +483,27 @@ app.post("/api/login", async (req, res) => {
     return res.status(400).json({ message: "Only @snu.edu.in emails are allowed" });
   }
 
-  console.log("[LOGIN] Attempt for:", email);
-
   try {
-    const query = "SELECT p.person_id AS id, p.name, p.email, p.contact_number AS Contact, p.password_hash, s.student_id AS Roll_No, s.branch, s.year, s.hostel "
-      + "FROM person p "
-      + "JOIN student s ON p.person_id = s.person_id "
-      + "WHERE p.email = ?";
-    console.log("[LOGIN] Query:", query);
-    const [rows] = await pool.query(query, [email]);
+    const [rows] = await pool.query(
+      `SELECT student_id AS id, name, email, contact_number AS Contact, password_hash,
+              branch, year, hostel, is_admin AS isAdmin
+       FROM student
+       WHERE email = ?`,
+      [email]
+    );
 
     if ((rows as any[]).length === 0) {
-      console.log("[LOGIN] User not found:", email);
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
     const user = (rows as any[])[0];
-    console.log("[LOGIN] User found:", user.name);
     const passwordMatch = await bcrypt.compare(password, user.password_hash);
-    console.log("[LOGIN] Password match:", passwordMatch);
 
     if (!passwordMatch) {
-      console.log("[LOGIN] Invalid password for:", email);
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    console.log("[LOGIN] Success for:", email);
-    const role = getUserRole(user.email);
+    const role = user.isAdmin ? "admin" : "student";
     const token = generateToken(user.id, role);
 
     res.json({
@@ -485,7 +514,7 @@ app.post("/api/login", async (req, res) => {
         name: user.name,
         email: user.email,
         contact: user.Contact,
-        rollNumber: user.Roll_No,
+        rollNumber: user.id,
         branch: user.branch,
         year: user.year,
         hostel: user.hostel,
@@ -494,8 +523,6 @@ app.post("/api/login", async (req, res) => {
       },
       token,
     });
-    console.log("[LOGIN] Response sent:", { name: user.name, rollNumber: user.Roll_No, branch: user.branch });
-    console.log("[LOGIN] Response sent successfully");
   } catch (error) {
     console.error("[LOGIN] Error:", error);
     res.status(500).json({ message: "Login failed" });
@@ -503,29 +530,21 @@ app.post("/api/login", async (req, res) => {
 });
 
 app.post("/api/upload", authMiddleware, upload.single("photo"), async (req: AuthRequest, res: Response) => {
-  console.log("[UPLOAD] Request received, user:", req.userId);
-  
   if (!(req as any).file) {
     return res.status(400).json({ message: "No file uploaded" });
   }
 
   const filename = (req as any).file.filename;
   const url = `/uploads/${filename}`;
-  
-  console.log("[UPLOAD] File saved:", filename);
-  
-  res.json({
-    success: true,
-    url,
-    filename,
-  });
+
+  res.json({ success: true, url, filename });
 });
 
 app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (req: AuthRequest, res: Response) => {
-  const personId = req.userId;
-  console.log("[LIST-CYCLE] Request received, user:", personId);
+  const studentId = req.studentId;
 
   const { title, brand, model, year, category, condition, color, wheel, gears, brakes, weight, description, basePrice, duration } = req.body;
+  const normalizedWeight = weight ? parseFloat(String(weight).trim().replace(/\s*kg$/i, "")) : null;
   const photoUrls = (req as any).files ? ((req as any).files as any[]).map(f => `/uploads/${f.filename}`) : [];
 
   if (!title || !brand || !year || !category || !condition || !basePrice) {
@@ -536,19 +555,17 @@ app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (re
     return res.status(400).json({ message: "At least one photo required" });
   }
 
-  console.log("[LIST-CYCLE] Data:", { title, brand, category, condition, basePrice, photos: photoUrls.length });
-
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
 
     const [cycleResult] = await connection.query(
-      "INSERT INTO cycle (brand, model, age, colour, gear_count, brake_type, frame_size, description, owner_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [brand, model || null, year !== "Older" ? parseInt(year) : null, color || null, gears || null, brakes || null, wheel || null, description || null, personId]
+      `INSERT INTO cycle (brand, model, category, age, colour, gear_count, brake_type, frame_size, weight, description, owner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [brand, model || null, category || null, year !== "Older" ? parseInt(year) : null, color || null, gears || null, brakes || null, wheel || null, normalizedWeight, description || null, studentId]
     );
 
     const cycleId = (cycleResult as any).insertId;
-    console.log("[LIST-CYCLE] Cycle created, id:", cycleId);
 
     for (const url of photoUrls) {
       await connection.query(
@@ -556,7 +573,6 @@ app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (re
         [cycleId, url]
       );
     }
-    console.log("[LIST-CYCLE] Photos linked:", photoUrls.length);
 
     const now = new Date();
     const endTime = new Date(now.getTime() + parseInt(duration || "24") * 60 * 60 * 1000);
@@ -567,7 +583,6 @@ app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (re
     );
 
     const auctionId = (auctionResult as any).insertId;
-    console.log("[LIST-CYCLE] Auction created, id:", auctionId);
 
     await connection.commit();
 
@@ -587,24 +602,21 @@ app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (re
 });
 
 app.get("/api/profile", authMiddleware, async (req: AuthRequest, res: Response) => {
-  const personId = req.userId;
-
-  console.log("[PROFILE] Fetching profile for personId:", personId);
+  const studentId = req.studentId;
 
   try {
-    const query = "SELECT p.person_id AS id, p.name, p.email, p.contact_number AS Contact, s.student_id AS Roll_No, s.branch, s.year, s.hostel "
-      + "FROM person p "
-      + "JOIN student s ON p.person_id = s.person_id "
-      + "WHERE p.person_id = ?";
-    console.log("[PROFILE] Query:", query);
-    const [rows] = await pool.query(query, [personId]);
+    const [rows] = await pool.query(
+      `SELECT student_id AS id, name, email, contact_number AS Contact, branch, year, hostel, is_admin AS isAdmin
+       FROM student
+       WHERE student_id = ?`,
+      [studentId]
+    );
 
     if ((rows as any[]).length === 0) {
       return res.status(404).json({ message: "User not found" });
     }
 
     const user = (rows as any[])[0];
-    console.log("[PROFILE] Found user:", user.name);
 
     res.json({
       user: {
@@ -612,7 +624,7 @@ app.get("/api/profile", authMiddleware, async (req: AuthRequest, res: Response) 
         name: user.name,
         email: user.email,
         contact: user.Contact,
-        rollNumber: user.Roll_No,
+        rollNumber: user.id,
         branch: user.branch,
         year: user.year,
         hostel: user.hostel,
@@ -620,7 +632,6 @@ app.get("/api/profile", authMiddleware, async (req: AuthRequest, res: Response) 
         isAdmin: req.userRole === "admin",
       },
     });
-    console.log("[PROFILE] Response sent successfully");
   } catch (error) {
     console.error("[PROFILE] Error:", error);
     res.status(500).json({ message: "Failed to fetch profile" });
@@ -632,9 +643,9 @@ app.get("/api/notifications", authMiddleware, async (req: AuthRequest, res: Resp
     const [rows] = await pool.query(
       `SELECT notification_id, created_at, title, message, type, is_read, auction_id, complaint_id
        FROM notifications
-       WHERE person_id = ?
+       WHERE student_id = ?
        ORDER BY created_at DESC, notification_id DESC`,
-      [req.userId],
+      [req.studentId],
     );
 
     res.json({
@@ -650,8 +661,8 @@ app.get("/api/notifications", authMiddleware, async (req: AuthRequest, res: Resp
 app.patch("/api/notifications/:id/read", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     await pool.query(
-      "UPDATE notifications SET is_read = 1 WHERE notification_id = ? AND person_id = ?",
-      [req.params.id, req.userId],
+      "UPDATE notifications SET is_read = 1 WHERE notification_id = ? AND student_id = ?",
+      [req.params.id, req.studentId],
     );
 
     res.json({ success: true });
@@ -664,8 +675,8 @@ app.patch("/api/notifications/:id/read", authMiddleware, async (req: AuthRequest
 app.patch("/api/notifications/read-all", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     await pool.query(
-      "UPDATE notifications SET is_read = 1 WHERE person_id = ? AND is_read = 0",
-      [req.userId],
+      "UPDATE notifications SET is_read = 1 WHERE student_id = ? AND is_read = 0",
+      [req.studentId],
     );
 
     res.json({ success: true });
@@ -679,12 +690,12 @@ app.get("/api/admin/auctions", authMiddleware, adminMiddleware, async (req: Auth
   try {
     const [rows] = await pool.query(
       `SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, a.ended_at,
-              c.brand, c.model, p.name AS sellerName,
+              c.brand, c.model, s.name AS sellerName,
               COUNT(DISTINCT b.bid_id) AS bidCount,
               COUNT(DISTINCT cmp.complaint_id) AS complaintCount
        FROM auction a
        JOIN cycle c ON c.cycle_id = a.cycle_id
-       JOIN person p ON p.person_id = c.owner_id
+       JOIN student s ON c.owner_id = s.student_id
        LEFT JOIN bids b ON b.auction_id = a.auction_id
        LEFT JOIN complaints cmp ON cmp.auction_id = a.auction_id
        GROUP BY a.auction_id
@@ -709,7 +720,7 @@ app.get("/api/admin/auctions", authMiddleware, adminMiddleware, async (req: Auth
           complaintCount: Number(row.complaintCount ?? 0),
           highestBidder: highestBidder
             ? {
-                id: Number(highestBidder.person_id),
+                id: highestBidder.student_id,
                 name: highestBidder.name,
                 amount: Number(highestBidder.amount),
               }
@@ -727,7 +738,7 @@ app.get("/api/admin/auctions", authMiddleware, adminMiddleware, async (req: Auth
 
 app.post("/api/admin/auctions/:id/end", authMiddleware, adminMiddleware, async (req: AuthRequest, res: Response) => {
   const auctionId = Number(req.params.id);
-  const adminId = req.userId;
+  const adminId = req.studentId;
 
   try {
     const [rows] = await pool.query(
@@ -750,7 +761,7 @@ app.post("/api/admin/auctions/:id/end", authMiddleware, adminMiddleware, async (
 
     const endedAt = new Date();
     const winner = await getHighestBidder(auctionId);
-    const winnerId = winner ? Number(winner.person_id) : null;
+    const winnerId = winner ? winner.student_id : null;
 
     await pool.query(
       "UPDATE auction SET end_time = ?, ended_at = ?, ended_by = ?, winner_id = ? WHERE auction_id = ?",
@@ -760,7 +771,7 @@ app.post("/api/admin/auctions/:id/end", authMiddleware, adminMiddleware, async (
     const auctionTitle = `${auction.brand ?? "Bike"} ${auction.model ?? ""}`.trim();
 
     await createNotification(
-      Number(auction.sellerId),
+      auction.sellerId,
       "Auction ended",
       winner
         ? `${auctionTitle} ended at ₹${Number(winner.amount).toLocaleString()}. Winner: ${winner.name}.`
@@ -790,7 +801,7 @@ app.post("/api/admin/auctions/:id/end", authMiddleware, adminMiddleware, async (
         finalBid: Number(auction.current_bid ?? auction.min_bid ?? 0),
         winner: winner
           ? {
-              id: Number(winner.person_id),
+              id: winner.student_id,
               name: winner.name,
               amount: Number(winner.amount),
             }
@@ -812,10 +823,10 @@ app.get("/api/admin/complaints", authMiddleware, adminMiddleware, async (req: Au
               resolver.name AS resolvedByName,
               c.brand, c.model
        FROM complaints cmp
-       JOIN person reporter ON reporter.person_id = cmp.person_id
+       JOIN student reporter ON reporter.student_id = cmp.student_id
        JOIN auction a ON a.auction_id = cmp.auction_id
        JOIN cycle c ON c.cycle_id = a.cycle_id
-       LEFT JOIN person resolver ON resolver.person_id = cmp.resolved_by
+       LEFT JOIN student resolver ON resolver.student_id = cmp.resolved_by
        ORDER BY FIELD(cmp.status, 'OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED'), cmp.complaint_id DESC`,
     );
 
@@ -828,7 +839,7 @@ app.get("/api/admin/complaints", authMiddleware, adminMiddleware, async (req: Au
 
 app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, async (req: AuthRequest, res: Response) => {
   const complaintId = Number(req.params.id);
-  const adminId = req.userId;
+  const adminId = req.studentId;
   const status = String(req.body.status || "").trim().toUpperCase();
   const adminResponse = String(req.body.adminResponse || "").trim();
   const validStatuses = ["OPEN", "UNDER_REVIEW", "RESOLVED", "DISMISSED"];
@@ -853,7 +864,7 @@ app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, async (r
 
     const isClosed = !ACTIVE_COMPLAINT_STATUSES.includes(status);
     const [complaintRows] = await pool.query(
-      `SELECT cmp.person_id, cmp.auction_id, c.brand, c.model
+      `SELECT cmp.student_id, cmp.auction_id, c.brand, c.model
        FROM complaints cmp
        JOIN auction a ON a.auction_id = cmp.auction_id
        JOIN cycle c ON c.cycle_id = a.cycle_id
@@ -877,7 +888,7 @@ app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, async (r
         : `Your complaint for ${auctionTitle} is now ${statusLabel}.`;
 
       await createNotification(
-        Number(complaint.person_id),
+        complaint.student_id,
         "Complaint updated",
         message,
         "COMPLAINT_UPDATED",
@@ -897,23 +908,20 @@ app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, async (r
 });
 
 app.get("/api/my-bids", authMiddleware, async (req: AuthRequest, res: Response) => {
-  const personId = req.userId;
-  console.log("[MY-BIDS] Fetching bids for personId:", personId);
+  const studentId = req.studentId;
 
   try {
-    const query = `
-      SELECT b.bid_id, b.amount, b.bid_time, a.auction_id, a.current_bid, a.end_time,
-             c.brand, c.model, c.age, p.name AS sellerName, a.winner_id, a.ended_at
-      FROM bids b
-      JOIN auction a ON b.auction_id = a.auction_id
-      JOIN cycle c ON a.cycle_id = c.cycle_id
-      JOIN person p ON c.owner_id = p.person_id
-      WHERE b.bidder_id = ?
-      ORDER BY b.bid_time DESC`;
-    console.log("[MY-BIDS] Query:", query);
-    
-    const [rows] = await pool.query(query, [personId]);
-    console.log("[MY-BIDS] Found:", (rows as any[]).length, "bids");
+    const [rows] = await pool.query(
+      `SELECT b.bid_id, b.amount, b.bid_time, a.auction_id, a.current_bid, a.end_time,
+              c.brand, c.model, c.age, s.name AS sellerName, a.winner_id, a.ended_at
+       FROM bids b
+       JOIN auction a ON b.auction_id = a.auction_id
+       JOIN cycle c ON a.cycle_id = c.cycle_id
+       JOIN student s ON c.owner_id = s.student_id
+       WHERE b.bidder_id = ?
+       ORDER BY b.bid_time DESC`,
+      [studentId]
+    );
 
     const bids = (rows as any[]).map(row => ({
       bidId: row.bid_id,
@@ -927,7 +935,7 @@ app.get("/api/my-bids", authMiddleware, async (req: AuthRequest, res: Response) 
       sellerName: row.sellerName,
       isWinning: Number(row.amount) === Number(row.current_bid),
       hasEnded: !!row.ended_at || new Date(row.end_time).getTime() <= Date.now(),
-      isWinner: row.winner_id ? Number(row.winner_id) === personId : false,
+      isWinner: row.winner_id ? row.winner_id === studentId : false,
     }));
 
     res.json({ bids, count: bids.length });
@@ -938,30 +946,27 @@ app.get("/api/my-bids", authMiddleware, async (req: AuthRequest, res: Response) 
 });
 
 app.get("/api/my-listings", authMiddleware, async (req: AuthRequest, res: Response) => {
-  const personId = req.userId;
-  console.log("[MY-LISTINGS] Fetching listings for personId:", personId);
+  const studentId = req.studentId;
 
   try {
-    const query = `
-      SELECT c.cycle_id, c.brand, c.model, c.age, c.colour, c.description,
-             a.auction_id, a.current_bid, a.min_bid, a.end_time, a.start_time, a.ended_at, a.winner_id,
-             COUNT(b.bid_id) AS bidCount
-      FROM cycle c
-      LEFT JOIN auction a ON c.cycle_id = a.cycle_id
-      LEFT JOIN bids b ON b.auction_id = a.auction_id
-      WHERE c.owner_id = ?
-      GROUP BY c.cycle_id, a.auction_id
-      ORDER BY a.start_time DESC`;
-    console.log("[MY-LISTINGS] Query:", query);
-    
-    const [rows] = await pool.query(query, [personId]);
-    console.log("[MY-LISTINGS] Found:", (rows as any[]).length, "listings");
+    const [rows] = await pool.query(
+      `SELECT c.cycle_id, c.brand, c.model, c.age, c.colour, c.description,
+              a.auction_id, a.current_bid, a.min_bid, a.end_time, a.start_time, a.ended_at, a.winner_id,
+              COUNT(b.bid_id) AS bidCount
+       FROM cycle c
+       LEFT JOIN auction a ON c.cycle_id = a.cycle_id
+       LEFT JOIN bids b ON b.auction_id = a.auction_id
+       WHERE c.owner_id = ?
+       GROUP BY c.cycle_id, a.auction_id
+       ORDER BY a.start_time DESC`,
+      [studentId]
+    );
 
     const listings = await Promise.all((rows as any[]).map(async (row) => {
       let winnerName: string | null = null;
       if (row.winner_id) {
         const [winnerRows] = await pool.query(
-          "SELECT name FROM person WHERE person_id = ?",
+          "SELECT name FROM student WHERE student_id = ?",
           [row.winner_id],
         );
         winnerName = (winnerRows as any[])[0]?.name ?? null;
@@ -995,4 +1000,3 @@ app.get("/api/my-listings", authMiddleware, async (req: AuthRequest, res: Respon
 app.listen(port, () => {
   console.log(`Backend API running at http://localhost:${port}`);
 });
-
