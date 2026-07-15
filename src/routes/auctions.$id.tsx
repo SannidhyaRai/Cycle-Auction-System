@@ -5,6 +5,7 @@ import { Footer } from "@/components/Footer";
 import { API_URL } from "@/lib/config";
 import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard, ChevronLeft, ChevronRight, Headset } from "lucide-react";
 import { useState } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 
 const MIN_BID_INCREMENT = 100;
@@ -62,14 +63,68 @@ function AuctionDetail() {
   const [complaintLoading, setComplaintLoading] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [zoomed, setZoomed] = useState(false);
+  const [liveTimeLeft, setLiveTimeLeft] = useState(auction.timeLeft);
   const isEnded = Boolean(auction.ended);
   const hasWinner = Boolean(auction.winnerId && auction.winnerName);
   const photos = (auction as any).photos?.filter(Boolean) ?? [];
   const currentImage = photos[photoIndex] || auction.image;
   const totalPhotos = photos.length || 1;
-
   const minNext = Math.ceil(Number(currentBid) + MIN_BID_INCREMENT);
   const quickBids = [0, 1, 2, 3].map((step) => minNext + step * MIN_BID_INCREMENT);
+
+  useEffect(() => {
+    // We only poll if the auction is active
+    if (isEnded) return;
+
+    const pollInterval = setInterval(async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/auctions/${auction.id}`);
+        if (!res.ok) return;
+        
+        const freshData = await res.json();
+        const freshAuction = freshData.auction;
+        
+        // Sync the live state from the database
+        setCurrentBid(Number(freshAuction.currentBid));
+        setBidsCount(freshAuction.bids);
+        
+        // Only update bidders if they actually changed to prevent UI flickering
+        if (JSON.stringify(freshData.bidders) !== JSON.stringify(bidders)) {
+          setBidders(freshData.bidders);
+        }
+        
+      } catch (error) {
+        // Fail silently in the background if a single poll drops
+        console.warn("Background sync dropped:", error);
+      }
+    }, 3000); // Fetches fresh data every 3 seconds
+
+    return () => clearInterval(pollInterval);
+  }, [auction.id, isEnded, bidders]);
+
+  useEffect(() => {
+    if (isEnded || !auction.endTime) return;
+
+    const timer = setInterval(() => {
+      const endMs = new Date(auction.endTime).getTime();
+      const nowMs = new Date().getTime();
+      const remainingMs = Math.max(0, endMs - nowMs);
+
+      if (remainingMs === 0) {
+        setLiveTimeLeft("Ended");
+        clearInterval(timer);
+        return;
+      }
+
+      const hours = Math.floor(remainingMs / (1000 * 60 * 60));
+      const minutes = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((remainingMs % (1000 * 60)) / 1000);
+
+      setLiveTimeLeft(`${hours}h ${minutes}m ${seconds}s`);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [auction.endTime, isEnded]);
 
   const placeBid = async () => {
     const token = localStorage.getItem("cyclehub_token");
@@ -284,7 +339,7 @@ function AuctionDetail() {
                 ) : (
                   <div className="mt-3 rounded-lg bg-foreground px-4 py-3 text-center">
                     <div className="font-heading text-2xl font-bold text-background">
-                      {auction.timeLeft}
+                      {liveTimeLeft}
                     </div>
                     <div className="text-[10px] font-semibold uppercase tracking-[0.25em] text-background/70">
                       Time remaining

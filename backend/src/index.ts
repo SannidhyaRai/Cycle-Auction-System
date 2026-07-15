@@ -76,6 +76,7 @@ const auctionToResponse = (row: any) => {
     sellerInitial: row.sellerName ? String(row.sellerName).trim().charAt(0).toUpperCase() : "S",
     winnerId: row.winner_id ?? null,
     winnerName: row.winnerName ?? null,
+    endTime: row.end_time,
     timeLeft: `${hours}h ${minutes}m`,
     currentBid,
     baseBid: Number(row.min_bid ?? 0),
@@ -186,13 +187,6 @@ app.get("/api/auctions", async (req, res) => {
 
     const auctions = await Promise.all((rows as any[]).map(async (row) => {
       const auction = auctionToResponse(row);
-      if (auction.ended && !auction.winnerId && auction.bids > 0) {
-        const highest = await getHighestBidder(Number(row.auction_id));
-        if (highest) {
-          auction.winnerId = highest.student_id;
-          auction.winnerName = highest.name;
-        }
-      }
       try {
         const cycleId = row.cycleId;
         const [photos] = await pool.query(
@@ -241,27 +235,6 @@ app.get("/api/auctions/:id", async (req, res) => {
     }
 
     const auction = auctionToResponse((rows as any[])[0]);
-    if (auction.ended && !auction.winnerId && auction.bids > 0) {
-      const highest = await getHighestBidder(Number(req.params.id));
-      if (highest) {
-        await pool.query(
-          "UPDATE auction SET winner_id = ? WHERE auction_id = ?",
-          [highest.student_id, req.params.id],
-        );
-        auction.winnerId = highest.student_id;
-        auction.winnerName = highest.name;
-
-        const [cycleRows] = await pool.query(
-          "SELECT c.brand, c.model, c.owner_id AS sellerId FROM cycle c JOIN auction a ON a.cycle_id = c.cycle_id WHERE a.auction_id = ?",
-          [req.params.id],
-        );
-        const cycle = (cycleRows as any[])[0];
-        const title = `${cycle.brand ?? "Bike"} ${cycle.model ?? ""}`.trim();
-
-        await createNotification(highest.student_id, "You won an auction", `You won ${title} with a bid of ₹${Number(highest.amount).toLocaleString()}.`, "AUCTION_WON", Number(req.params.id), null);
-        await createNotification(cycle.sellerId, "Auction ended", `${title} ended at ₹${Number(highest.amount).toLocaleString()}. Winner: ${highest.name}.`, "AUCTION_ENDED_SELLER", Number(req.params.id), null);
-      }
-    }
 
     try {
       const [photos] = await pool.query(
@@ -300,62 +273,65 @@ app.post("/api/auctions/:id/bids", authMiddleware, async (req: AuthRequest, res:
   const studentId = req.studentId;
   const auctionId = Number(req.params.id);
   const { amount } = req.body;
+  const bidAmount = Number(amount);
 
-  if (!amount) {
-    return res.status(400).json({ message: "Amount is required" });
+  if (!amount || !Number.isInteger(bidAmount)) {
+    return res.status(400).json({ message: "Bid must be a whole INR amount" });
   }
 
+  const connection = await pool.getConnection();
   try {
-    const [rows] = await pool.query(
-      `SELECT current_bid, min_bid, end_time, ended_at FROM auction WHERE auction_id = ?`,
-      [auctionId],
+    // Start the transaction BEFORE reading the current bid
+    await connection.beginTransaction();
+
+    // The 'FOR UPDATE' flag locks this specific row until we commit or rollback
+    const [rows] = await connection.query(
+      `SELECT current_bid, min_bid, end_time, ended_at 
+       FROM auction 
+       WHERE auction_id = ? FOR UPDATE`,
+      [auctionId]
     );
 
     if ((rows as any[]).length === 0) {
+      await connection.rollback();
       return res.status(404).json({ message: "Auction not found" });
     }
 
     const auction = (rows as any[])[0];
     const hasEnded = !!auction.ended_at || new Date(auction.end_time).getTime() <= Date.now();
+    
     if (hasEnded) {
+      await connection.rollback();
       return res.status(400).json({ message: "This auction has already ended" });
     }
 
-    const bidAmount = Number(amount);
     const currentBid = Number(auction.current_bid ?? auction.min_bid ?? 0);
     const minRequired = Math.max(Math.ceil(currentBid + MIN_BID_INCREMENT), Number(auction.min_bid ?? 0));
 
-    if (!Number.isInteger(bidAmount)) {
-      return res.status(400).json({ message: "Bid must be a whole INR amount" });
-    }
-
     if (bidAmount < minRequired) {
+      await connection.rollback();
       return res.status(400).json({ message: `Bid must be at least ₹${minRequired.toLocaleString()}` });
     }
 
-    const connection = await pool.getConnection();
-    try {
-      await connection.beginTransaction();
-      await connection.query(
-        'INSERT INTO bids (amount, bidder_id, auction_id) VALUES (?, ?, ?)',
-        [bidAmount, studentId, auctionId]
-      );
-      await connection.query(
-        'UPDATE auction SET current_bid = ? WHERE auction_id = ?',
-        [bidAmount, auctionId]
-      );
-      await connection.commit();
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
-
+    // Now we can safely insert and update, knowing nobody else changed the current_bid
+    await connection.query(
+      'INSERT INTO bids (amount, bidder_id, auction_id) VALUES (?, ?, ?)',
+      [bidAmount, studentId, auctionId]
+    );
+    await connection.query(
+      'UPDATE auction SET current_bid = ? WHERE auction_id = ?',
+      [bidAmount, auctionId]
+    );
+    
+    await connection.commit();
     res.json({ success: true, currentBid: bidAmount, bid: { name: "You", amount: bidAmount, time: "Just now" } });
+
   } catch (error) {
-    console.error(error);
+    await connection.rollback();
+    console.error("[BIDDING ERROR]:", error);
     res.status(500).json({ message: "Unable to place bid" });
+  } finally {
+    connection.release();
   }
 });
 
