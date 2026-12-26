@@ -43,7 +43,7 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 ## 5. What will make it stand out
 
 - [x] **Live bidding with WebSockets** instead of polling every 3 seconds.
-- [ ] **Outbid notifications**, with an unread badge in the navbar.
+- [x] **Outbid notifications**, with an unread badge in the navbar.
 - [ ] **Anti-sniping:** extend the auction by 2 minutes when a bid lands in the last 2 minutes.
 - [ ] **After a win:** show the buyer and seller each other's contact details, with a "mark as handed over" step.
 - [ ] **Search, sorting and pagination** on the auctions page.
@@ -56,7 +56,7 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 - [ ] Test the bidding rules, two simultaneous bids, auction closing and admin access.
 - [ ] Add GitHub Actions to run lint, type checks, tests and the build.
 - [ ] Fetch cover photos in the main auction query instead of one query per auction.
-- [ ] Replace `any` with real types and clear the 17 lint errors.
+- [ ] Replace `any` with real types and clear the 60 lint errors (11 in the frontend, 49 in the backend).
 - [x] Add `tsx` to the backend's dev dependencies.
 - [ ] Delete `backend/*.err`, `backend/scratch/`, unused UI components and dependencies, and one of the two lockfiles.
 

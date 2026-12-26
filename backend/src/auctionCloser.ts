@@ -1,7 +1,8 @@
 import { pool } from "./db.js";
 import { HttpError } from "./errors.js";
 import { cycleTitle, formatRupees } from "./format.js";
-import { publishAuction } from "./live.js";
+import { publishAuction, publishUnread } from "./live.js";
+import { createNotification, settleOutbid } from "./notifications.js";
 
 const MAX_WAIT_MS = 60_000;
 
@@ -64,29 +65,27 @@ export async function closeAuction(auctionId: number, adminId?: string) {
 
     const title = cycleTitle(auction);
     const price = winner ? formatRupees(winner.amount) : "";
-    const notify = (studentId: string, heading: string, message: string, type: string) =>
-      connection.query(
-        "INSERT INTO notifications (title, message, type, student_id, auction_id) VALUES (?, ?, ?, ?, ?)",
-        [heading, message, type, studentId, auctionId],
-      );
-
-    await notify(
-      auction.owner_id,
-      "Auction ended",
-      winner ? `${title} ended at ${price}. Winner: ${winner.name}.` : `${title} ended with no bids.`,
-      "AUCTION_ENDED_SELLER",
-    );
+    await createNotification(connection, {
+      studentId: auction.owner_id,
+      auctionId,
+      title: "Auction ended",
+      message: winner ? `${title} ended at ${price}. Winner: ${winner.name}.` : `${title} ended with no bids.`,
+      type: "AUCTION_ENDED_SELLER",
+    });
     if (winner) {
-      await notify(
-        winner.id,
-        "You won an auction",
-        `You won ${title} with a bid of ${price}. Pay the seller in person when you collect the cycle.`,
-        "AUCTION_WON",
-      );
+      await createNotification(connection, {
+        studentId: winner.id,
+        auctionId,
+        title: "You won an auction",
+        message: `You won ${title} with a bid of ${price}. Pay the seller in person when you collect the cycle.`,
+        type: "AUCTION_WON",
+      });
     }
+    const outbid = await settleOutbid(connection, auctionId, `${title} ended at ${price}. Another student won.`);
 
     await connection.commit();
     publishAuction(auctionId);
+    [auction.owner_id, ...(winner ? [winner.id] : []), ...outbid].forEach(publishUnread);
     return { endedAt, winner, finalBid: Number(auction.current_bid ?? auction.min_bid ?? 0) };
   } catch (error) {
     await connection.rollback();

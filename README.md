@@ -22,7 +22,7 @@ The app supports user registration and login, auction listings, bidding, seller 
   - reviewing complaints
   - responding to complaints
 - Winner declaration when an auction is ended
-- Notification flow for complaint updates and auction outcomes
+- Live notifications when you're outbid, an auction ends or a complaint is updated, with an unread count in the navbar
 
 ## Architecture
 

@@ -2,7 +2,7 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
-import { useLiveAuction } from "@/hooks/use-live-auction";
+import { useLiveSocket } from "@/hooks/use-live-socket";
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
 import { formatRupees, type AuctionState } from "@/lib/cycles";
@@ -100,7 +100,7 @@ function AuctionDetail() {
     setClockOffset(new Date(fresh.serverTime).getTime() - Date.now());
   }, []);
 
-  const isLive = useLiveAuction(auction.id, !isSettled, applyUpdate);
+  const isLive = useLiveSocket(isSettled ? null : `/api/auctions/${auction.id}/live`, applyUpdate);
 
   const refresh = useCallback(async () => {
     try {

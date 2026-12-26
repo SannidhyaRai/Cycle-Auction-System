@@ -2,42 +2,63 @@ import { IncomingMessage, Server } from "http";
 import { Duplex } from "stream";
 import { WebSocket, WebSocketServer } from "ws";
 import { getAuctionDetail } from "./auctions.js";
+import { verifyToken } from "./auth.js";
+import { getUnread } from "./notifications.js";
 import { isAllowedOrigin } from "./security.js";
 import { idSchema } from "./validation.js";
 
 /**
- * Live auction updates over WebSockets.
+ * Live updates over WebSockets.
  *
- * Everyone viewing an auction connects to /api/auctions/:id/live and is sent its full
- * public state: once on joining, then after every bid and when it ends. Viewers never
- * send anything. Bids go through the normal API, which handles login and locking.
+ * - /api/auctions/:id/live is public and sends an auction's state to everyone viewing it.
+ * - /api/notifications/live is private and sends a student their unread notifications.
+ *   Browsers cannot set headers on a WebSocket, and a token in the URL would end up in
+ *   server logs, so the client sends its login token as the first message instead.
  *
- * Viewers are tracked in memory, so this supports one backend process. Running several
+ * Each connection is sent the current state on joining, then again after every change.
+ * Clients never change anything here: bids go through the normal API.
+ *
+ * Connections are tracked in memory, so this supports one backend process. Running several
  * would need something like Redis to pass updates between them.
  */
-type Room = { viewers: Set<WebSocket>; waiting: Set<WebSocket>; sending: boolean };
+type Room = {
+  members: Set<WebSocket>;
+  waiting: Set<WebSocket>;
+  sending: boolean;
+  load: () => Promise<unknown>;
+};
 
-const LIVE_PATH = /^\/api\/auctions\/([^/]+)\/live$/;
-const MAX_VIEWERS = 2000;
+const AUCTION_PATH = /^\/api\/auctions\/([^/]+)\/live$/;
+const NOTIFICATIONS_PATH = "/api/notifications/live";
+const MAX_CONNECTIONS = 2000;
 const HEARTBEAT_MS = 30_000;
+const LOGIN_TIMEOUT_MS = 5000;
 
-const rooms = new Map<number, Room>();
+const rooms = new Map<string, Room>();
 const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 
+const auctionRoom = (auctionId: number) => `auction:${auctionId}`;
+const studentRoom = (studentId: string) => `student:${studentId}`;
+
 /** Sends the auction's latest state to everyone viewing it. */
-export function publishAuction(auctionId: number) {
-  const room = rooms.get(auctionId);
+export const publishAuction = (auctionId: number) => publish(auctionRoom(auctionId));
+
+/** Sends a student's unread notifications to every tab they have open. */
+export const publishUnread = (studentId: string) => publish(studentRoom(studentId));
+
+function publish(name: string) {
+  const room = rooms.get(name);
   if (!room) return;
 
-  room.viewers.forEach((viewer) => room.waiting.add(viewer));
-  void sendUpdates(auctionId, room);
+  room.members.forEach((member) => room.waiting.add(member));
+  void sendUpdates(name, room);
 }
 
 /**
- * Loads and sends one state at a time per auction. That way an older state can never
- * arrive after a newer one, and a burst of bids needs only a few database reads.
+ * Loads and sends one state at a time per room. That way an older state can never arrive
+ * after a newer one, and a burst of changes needs only a few database reads.
  */
-async function sendUpdates(auctionId: number, room: Room) {
+async function sendUpdates(name: string, room: Room) {
   if (room.sending) return; // The running loop picks up anyone added to `waiting`
   room.sending = true;
 
@@ -46,41 +67,65 @@ async function sendUpdates(auctionId: number, room: Room) {
       const recipients = room.waiting;
       room.waiting = new Set();
 
-      const detail = await getAuctionDetail(auctionId);
-      if (!detail) {
-        recipients.forEach((viewer) => viewer.close(4404, "Auction not found"));
+      const state = await room.load();
+      if (!state) {
+        recipients.forEach((member) => member.close(4404, "Not found"));
         continue;
       }
 
-      const { ownerId: _private, ...publicState } = detail;
-      const message = JSON.stringify(publicState);
-      recipients.forEach((viewer) => {
-        if (viewer.readyState === WebSocket.OPEN) viewer.send(message);
+      const message = JSON.stringify(state);
+      recipients.forEach((member) => {
+        if (member.readyState === WebSocket.OPEN) member.send(message);
       });
     }
   } catch (error) {
     // Not fatal: pages also refresh themselves every so often.
-    console.error(`[LIVE] Could not send auction ${auctionId}:`, error);
+    console.error(`[LIVE] Could not send ${name}:`, error);
   } finally {
     room.sending = false;
   }
 }
 
-function addViewer(auctionId: number, viewer: WebSocket) {
-  const room = rooms.get(auctionId) ?? { viewers: new Set(), waiting: new Set(), sending: false };
-  rooms.set(auctionId, room);
-  room.viewers.add(viewer);
+function join(name: string, member: WebSocket, load: Room["load"]) {
+  if (member.readyState !== WebSocket.OPEN) return;
 
-  viewer.on("message", () => viewer.close(1008, "This connection is read-only"));
-  viewer.on("error", () => viewer.terminate());
-  viewer.on("close", () => {
-    room.viewers.delete(viewer);
-    room.waiting.delete(viewer);
-    if (room.viewers.size === 0 && rooms.get(auctionId) === room) rooms.delete(auctionId);
+  const room = rooms.get(name) ?? { members: new Set(), waiting: new Set(), sending: false, load };
+  rooms.set(name, room);
+  room.members.add(member);
+
+  member.on("message", () => member.close(1008, "This connection is read-only"));
+  member.on("close", () => {
+    room.members.delete(member);
+    room.waiting.delete(member);
+    if (room.members.size === 0 && rooms.get(name) === room) rooms.delete(name);
   });
 
-  room.waiting.add(viewer);
-  void sendUpdates(auctionId, room);
+  room.waiting.add(member);
+  void sendUpdates(name, room);
+}
+
+function joinAuction(auctionId: number, member: WebSocket) {
+  join(auctionRoom(auctionId), member, async () => {
+    const detail = await getAuctionDetail(auctionId);
+    if (!detail) return null;
+
+    const { ownerId: _private, ...publicState } = detail;
+    return publicState;
+  });
+}
+
+function joinNotifications(member: WebSocket) {
+  const refuseLogin = () => member.close(4401, "Please log in");
+  const timeout = setTimeout(refuseLogin, LOGIN_TIMEOUT_MS);
+  member.once("close", () => clearTimeout(timeout));
+
+  member.once("message", (token) => {
+    clearTimeout(timeout);
+    const login = verifyToken(token.toString());
+    if (!login) return refuseLogin();
+
+    join(studentRoom(login.studentId), member, () => getUnread(login.studentId));
+  });
 }
 
 function refuse(socket: Duplex, status: string) {
@@ -90,27 +135,31 @@ function refuse(socket: Duplex, status: string) {
 function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
   socket.on("error", () => socket.destroy());
 
-  const match = LIVE_PATH.exec((req.url ?? "").split("?")[0]);
-  const auctionId = idSchema.safeParse(match?.[1]);
+  const path = (req.url ?? "").split("?")[0];
+  const auctionId = idSchema.safeParse(AUCTION_PATH.exec(path)?.[1]);
 
-  if (!match || !auctionId.success) return refuse(socket, "404 Not Found");
+  if (!auctionId.success && path !== NOTIFICATIONS_PATH) return refuse(socket, "404 Not Found");
   // Browsers do not apply CORS to WebSockets, so check the origin here.
   if (req.headers.origin && !isAllowedOrigin(req.headers.origin)) return refuse(socket, "403 Forbidden");
-  if (wss.clients.size >= MAX_VIEWERS) return refuse(socket, "503 Service Unavailable");
+  if (wss.clients.size >= MAX_CONNECTIONS) return refuse(socket, "503 Service Unavailable");
 
-  wss.handleUpgrade(req, socket, head, (viewer) => addViewer(auctionId.data, viewer));
+  wss.handleUpgrade(req, socket, head, (member) => {
+    member.on("error", () => member.terminate());
+    if (auctionId.success) joinAuction(auctionId.data, member);
+    else joinNotifications(member);
+  });
 }
 
-/** Drops viewers that vanished without closing, and stops proxies closing quiet connections. */
+/** Drops clients that vanished without closing, and stops proxies closing quiet connections. */
 function startHeartbeat() {
   const unanswered = new WeakSet<WebSocket>();
 
   setInterval(() => {
-    wss.clients.forEach((viewer) => {
-      if (unanswered.has(viewer)) return viewer.terminate();
-      unanswered.add(viewer);
-      viewer.once("pong", () => unanswered.delete(viewer));
-      viewer.ping();
+    wss.clients.forEach((client) => {
+      if (unanswered.has(client)) return client.terminate();
+      unanswered.add(client);
+      client.once("pong", () => unanswered.delete(client));
+      client.ping();
     });
   }, HEARTBEAT_MS).unref();
 }

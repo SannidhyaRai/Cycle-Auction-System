@@ -2,6 +2,7 @@ import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/r
 import { Toaster } from "@/components/ui/sonner";
 import { Navbar } from "@/components/Navbar";
 import { AuthProvider } from "@/lib/auth"; // Importing the new context provider
+import { NotificationsProvider } from "@/lib/notifications";
 
 import appCss from "../styles.css?url";
 
@@ -71,13 +72,15 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   return (
     <AuthProvider>
-      <div className="min-h-screen bg-background">
-        <Navbar />
-        <div className="pt-16">
-          <Outlet />
+      <NotificationsProvider>
+        <div className="min-h-screen bg-background">
+          <Navbar />
+          <div className="pt-16">
+            <Outlet />
+          </div>
+          <Toaster richColors position="top-center" />
         </div>
-        <Toaster richColors position="top-center" />
-      </div>
+      </NotificationsProvider>
     </AuthProvider>
   );
 }

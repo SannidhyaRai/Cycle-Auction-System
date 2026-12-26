@@ -2,21 +2,11 @@
 
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
+import { useNotifications, type NotificationItem } from "@/lib/notifications";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bell, CheckCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-
-type NotificationItem = {
-  id: number;
-  title: string;
-  message: string;
-  type: string;
-  isRead: boolean;
-  createdAt: string;
-  auctionId?: number | null;
-  complaintId?: number | null;
-};
 
 export const Route = createFileRoute("/notifications")({
   component: NotificationsPage,
@@ -26,6 +16,7 @@ function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const { token, loading: authLoading } = useAuth();
+  const { unreadCount, latest, markRead } = useNotifications();
 
   const fetchNotifications = async () => {
     if (!token) {
@@ -49,9 +40,10 @@ function NotificationsPage() {
     }
   };
 
+  // Also reload when something arrives, or is read in another tab.
   useEffect(() => {
     if (!authLoading) fetchNotifications();
-  }, [token, authLoading]);
+  }, [token, authLoading, unreadCount, latest?.id, latest?.message]);
 
   const markAllRead = async () => {
     if (!token) return;
@@ -89,10 +81,10 @@ function NotificationsPage() {
           <div>
             <h1 className="font-heading text-3xl font-bold text-foreground">Notifications</h1>
             <p className="mt-2 text-muted-foreground">
-              See complaint updates, auction results, and important account events.
+              Outbid alerts, auction results and complaint updates.
             </p>
           </div>
-          {items.length > 0 && (
+          {items.some((item) => !item.isRead) && (
             <button
               onClick={markAllRead}
               className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary"
@@ -107,7 +99,7 @@ function NotificationsPage() {
           <div className="mt-8 rounded-3xl border border-border bg-card p-12 text-center">
             <Bell className="mx-auto h-14 w-14 text-muted-foreground" />
             <p className="mt-4 text-lg font-medium text-foreground">No notifications yet</p>
-            <p className="mt-2 text-muted-foreground">Important auction and complaint updates will show up here.</p>
+            <p className="mt-2 text-muted-foreground">We'll tell you here when you're outbid, when an auction ends, or when a complaint is updated.</p>
           </div>
         ) : (
           <div className="mt-8 space-y-4">
@@ -129,6 +121,7 @@ function NotificationsPage() {
                   <Link
                     to="/auctions/$id"
                     params={{ id: String(item.auctionId) }}
+                    onClick={() => !item.isRead && markRead(item.id)}
                     className="mt-4 inline-flex text-sm font-semibold text-primary hover:text-primary/80"
                   >
                     View auction

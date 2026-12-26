@@ -4,7 +4,8 @@ import { dbReady, pool } from "./db.js";
 import { adminMiddleware, authMiddleware, AuthRequest, generateToken, optionalAuthMiddleware } from "./auth.js";
 import { closeAuction, startAuctionCloser } from "./auctionCloser.js";
 import { auctionToResponse, getAuctionDetail, toPublicUploadUrl } from "./auctions.js";
-import { publishAuction, startLiveUpdates } from "./live.js";
+import { publishAuction, publishUnread, startLiveUpdates } from "./live.js";
+import { clearOutbid, createNotification, notifyOutbid, serializeNotification } from "./notifications.js";
 import { asyncHandler, errorHandler } from "./errors.js";
 import { cycleTitle, formatRupees } from "./format.js";
 import {
@@ -57,32 +58,6 @@ const serializeComplaint = (row: any) => ({
   reporterEmail: row.reporterEmail ?? "",
   resolvedBy: row.resolvedByName ?? null,
 });
-
-const serializeNotification = (row: any) => ({
-  id: Number(row.notification_id),
-  title: row.title,
-  message: row.message,
-  type: row.type,
-  isRead: Boolean(row.is_read),
-  createdAt: row.created_at,
-  auctionId: row.auction_id ? Number(row.auction_id) : null,
-  complaintId: row.complaint_id ? Number(row.complaint_id) : null,
-});
-
-const createNotification = async (
-  studentId: string,
-  title: string,
-  message: string,
-  type: string,
-  auctionId?: number | null,
-  complaintId?: number | null,
-) => {
-  await pool.query(
-    `INSERT INTO notifications (title, message, type, student_id, auction_id, complaint_id)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [title, message, type, studentId, auctionId ?? null, complaintId ?? null],
-  );
-};
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
@@ -164,7 +139,7 @@ app.get("/api/auctions/:id", optionalAuthMiddleware, asyncHandler(async (req: Au
 }));
 
 app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
-  const studentId = req.studentId;
+  const studentId = req.studentId!;
   const auctionId = idSchema.parse(req.params.id);
   const { amount: bidAmount } = bidSchema.parse(req.body);
 
@@ -175,7 +150,7 @@ app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: Auth
 
     // The 'FOR UPDATE' flag locks this specific row until we commit or rollback
     const [rows] = await connection.query(
-      `SELECT a.current_bid, a.min_bid, a.end_time, a.ended_at, c.owner_id
+      `SELECT a.current_bid, a.min_bid, a.end_time, a.ended_at, c.owner_id, c.title, c.brand, c.model
        FROM auction a
        JOIN cycle c ON c.cycle_id = a.cycle_id
        WHERE a.auction_id = ?
@@ -209,6 +184,12 @@ app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: Auth
       return res.status(400).json({ message: `Bid must be at least ${formatRupees(minRequired)}` });
     }
 
+    const [topRows] = await connection.query(
+      "SELECT bidder_id FROM bids WHERE auction_id = ? ORDER BY amount DESC, bid_id ASC LIMIT 1",
+      [auctionId],
+    );
+    const previousLeader: string | undefined = (topRows as any[])[0]?.bidder_id;
+
     // Now we can safely insert and update, knowing nobody else changed the current_bid
     await connection.query(
       'INSERT INTO bids (amount, bidder_id, auction_id) VALUES (?, ?, ?)',
@@ -218,9 +199,18 @@ app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: Auth
       'UPDATE auction SET current_bid = ? WHERE auction_id = ?',
       [bidAmount, auctionId]
     );
-    
+
+    const isOutbid = previousLeader !== undefined && previousLeader !== studentId;
+    if (isOutbid) {
+      const title = cycleTitle(auction);
+      await notifyOutbid(connection, { studentId: previousLeader, auctionId, title, amount: bidAmount });
+    }
+    const wasOutbid = await clearOutbid(connection, studentId, auctionId);
+
     await connection.commit();
     publishAuction(auctionId);
+    if (isOutbid) publishUnread(previousLeader);
+    if (wasOutbid) publishUnread(studentId);
     res.json({ success: true, currentBid: bidAmount });
 
   } catch (error) {
@@ -258,11 +248,15 @@ app.post("/api/auctions/:id/complaints", authMiddleware, asyncHandler(async (req
       "SELECT student_id FROM student WHERE is_admin = 1"
     );
     for (const admin of (adminRows as any[])) {
-      await pool.query(
-        `INSERT INTO notifications (title, message, type, student_id, auction_id, complaint_id)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        ["New complaint filed", description, "COMPLAINT_NEW", admin.student_id, auctionId, complaintId],
-      );
+      await createNotification(pool, {
+        studentId: admin.student_id,
+        title: "New complaint filed",
+        message: description,
+        type: "COMPLAINT_NEW",
+        auctionId,
+        complaintId,
+      });
+      publishUnread(admin.student_id);
     }
 
     res.status(201).json({
@@ -513,6 +507,7 @@ app.patch("/api/notifications/:id/read", authMiddleware, asyncHandler(async (req
       "UPDATE notifications SET is_read = 1 WHERE notification_id = ? AND student_id = ?",
       [notificationId, req.studentId],
     );
+    publishUnread(req.studentId!);
 
     res.json({ success: true });
   } catch (error) {
@@ -527,6 +522,7 @@ app.patch("/api/notifications/read-all", authMiddleware, asyncHandler(async (req
       "UPDATE notifications SET is_read = 1 WHERE student_id = ? AND is_read = 0",
       [req.studentId],
     );
+    publishUnread(req.studentId!);
 
     res.json({ success: true });
   } catch (error) {
@@ -663,14 +659,15 @@ app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, asyncHan
         ? `Your complaint for ${auctionTitle} is now ${statusLabel}. Admin response: ${adminResponse}`
         : `Your complaint for ${auctionTitle} is now ${statusLabel}.`;
 
-      await createNotification(
-        complaint.student_id,
-        "Complaint updated",
+      await createNotification(pool, {
+        studentId: complaint.student_id,
+        title: "Complaint updated",
         message,
-        "COMPLAINT_UPDATED",
-        Number(complaint.auction_id),
+        type: "COMPLAINT_UPDATED",
+        auctionId: Number(complaint.auction_id),
         complaintId,
-      );
+      });
+      publishUnread(complaint.student_id);
     }
 
     res.json({
