@@ -10,7 +10,7 @@ export default defineConfig({
   vite: {
     server: {
       proxy: {
-        "/api": "http://localhost:4000",
+        "/api": { target: "http://localhost:4000", ws: true },
       },
     },
   },

@@ -22,6 +22,8 @@ function requireJwtSecret(): string {
 
 export const JWT_SECRET = requireJwtSecret();
 
+export const PORT = Number(process.env.PORT || 4000);
+
 /** Addresses the frontend is served from, comma-separated, e.g. https://cyclehub.vercel.app */
 export const FRONTEND_ORIGINS = (process.env.FRONTEND_URL ?? "")
   .split(",")

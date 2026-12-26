@@ -2,9 +2,10 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
+import { useLiveAuction } from "@/hooks/use-live-auction";
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
-import { formatRupees } from "@/lib/cycles";
+import { formatRupees, type AuctionState } from "@/lib/cycles";
 import { ArrowLeft, ShieldCheck, MapPin, ChevronLeft, ChevronRight, Headset } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -18,7 +19,7 @@ function formatTimeLeft(ms: number) {
 
 export const Route = createFileRoute("/auctions/$id")({
   component: AuctionDetail,
-  loader: async ({ params }) => {
+  loader: async ({ params }): Promise<AuctionState> => {
     try {
       const res = await fetch(`${API_URL}/api/auctions/${params.id}`);
       if (!res.ok) throw new Error("Auction not found");
@@ -62,8 +63,7 @@ function AuctionDetail() {
   const loaderData = Route.useLoaderData();
   const [{ auction, bidders }, setLive] = useState(loaderData);
   const { token } = useAuth();
-  const currentBid: number = auction.currentBid;
-  const bidsCount: number = auction.bids;
+  const { currentBid, bids: bidsCount } = auction;
   const [bid, setBid] = useState("");
   const [loading, setLoading] = useState(false);
   const [complaint, setComplaint] = useState("");
@@ -74,10 +74,10 @@ function AuctionDetail() {
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [clockOffset, setClockOffset] = useState(0);
   const isEnded = Boolean(auction.ended) || remainingMs === 0;
-  // The backend picks the winner within a minute of the auction ending.
+  // The backend picks the winner moments after the auction ends.
   const isSettled = Boolean(auction.endedAt);
-  const hasWinner = Boolean(auction.winnerId && auction.winnerName);
-  const photos = (auction as any).photos?.filter(Boolean) ?? [];
+  const hasWinner = Boolean(auction.winnerName);
+  const photos = auction.photos;
   const currentImage = photos[photoIndex] || auction.image;
   const totalPhotos = photos.length || 1;
   const minNext = Math.ceil(Number(currentBid) + MIN_BID_INCREMENT);
@@ -85,31 +85,43 @@ function AuctionDetail() {
 
   useEffect(() => setLive(loaderData), [loaderData]);
 
+  const applyUpdate = useCallback((fresh: AuctionState) => {
+    setLive((prev) => {
+      const old = prev.auction;
+      const next = fresh.auction;
+      // Live messages and refreshes can overtake each other, so never go back in time.
+      const isStale = next.id !== old.id || next.bids < old.bids || (old.endedAt && !next.endedAt);
+      if (isStale) return prev;
+
+      // Live messages go to everyone, so they do not say whose listing it is.
+      return { ...fresh, auction: { ...next, isOwner: next.isOwner ?? old.isOwner } };
+    });
+    // Count down on the server's clock, because the device's clock may be wrong.
+    setClockOffset(new Date(fresh.serverTime).getTime() - Date.now());
+  }, []);
+
+  const isLive = useLiveAuction(auction.id, !isSettled, applyUpdate);
+
   const refresh = useCallback(async () => {
     try {
       const res = await fetch(`${API_URL}/api/auctions/${auction.id}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
-      if (!res.ok) return;
-
-      const fresh = await res.json();
-      setLive(fresh);
-      // Count down on the server's clock, because the device's clock may be wrong.
-      setClockOffset(new Date(fresh.serverTime).getTime() - Date.now());
+      if (res.ok) applyUpdate(await res.json());
     } catch (error) {
-      // One missed update does not matter: the next one is seconds away
+      // One missed refresh does not matter: another follows shortly
       console.warn("Background sync dropped:", error);
     }
-  }, [auction.id, token]);
+  }, [auction.id, token, applyUpdate]);
 
-  // Keep going after time runs out, until the winner has been decided.
+  // Without a live connection, refresh often. With one, only as a safety net.
   useEffect(() => {
     refresh();
     if (isSettled) return;
 
-    const interval = setInterval(refresh, 3000);
+    const interval = setInterval(refresh, isLive ? 30_000 : 3000);
     return () => clearInterval(interval);
-  }, [refresh, isSettled]);
+  }, [refresh, isSettled, isLive]);
 
   useEffect(() => {
     const endMs = new Date(auction.endTime).getTime();
@@ -145,11 +157,7 @@ function AuctionDetail() {
         return toast.error(data.message || "Failed to place bid");
       }
 
-      setLive((prev: any) => ({
-        ...prev,
-        auction: { ...prev.auction, currentBid: data.currentBid, bids: prev.auction.bids + 1 },
-        bidders: [data.bid, ...prev.bidders].slice(0, 5),
-      }));
+      await refresh();
       setBid("");
       toast.success(`Bid of ${formatRupees(amount)} placed!`);
     } catch (error) {
@@ -223,7 +231,7 @@ function AuctionDetail() {
                       <ChevronRight className="h-5 w-5" />
                     </button>
                     <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
-                      {photos.map((_: any, i: number) => (
+                      {photos.map((_, i) => (
                         <button
                           key={i}
                           onClick={(e) => { e.stopPropagation(); setPhotoIndex(i); }}
@@ -292,7 +300,7 @@ function AuctionDetail() {
                 <h2 className="mt-10 font-heading text-xl font-bold">Specifications</h2>
 
                 <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
-                  {(Object.entries(auction.specs) as [string, string][]).map(([key, value]) => (
+                  {Object.entries(auction.specs).map(([key, value]) => (
                     <div key={key} className="rounded-xl border border-border bg-card p-4">
                       <dt className="text-xs uppercase text-muted-foreground">{key}</dt>
                       <dd className="mt-1 font-semibold text-foreground">{value}</dd>
@@ -318,9 +326,16 @@ function AuctionDetail() {
 
             <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
               <div className="rounded-2xl border border-border bg-card p-6 shadow-lg shadow-foreground/5">
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  {isEnded ? "Auction status" : "Auction ends in"}
-                </p>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                    {isEnded ? "Auction status" : "Auction ends in"}
+                  </p>
+                  {isLive && !isEnded && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-live" title="New bids appear instantly">
+                      <span className="h-1.5 w-1.5 rounded-full bg-live animate-pulse" /> Live
+                    </span>
+                  )}
+                </div>
 
                 {isEnded ? (
                   <div className="mt-3 rounded-lg border border-green-500/40 bg-green-500/10 px-4 py-3 text-sm font-semibold text-green-700">
@@ -343,7 +358,8 @@ function AuctionDetail() {
 
                 <div className="mt-6">
                   <p className="text-xs text-muted-foreground">Current Highest Bid</p>
-                  <p className="font-heading text-4xl font-bold text-amber">
+                  {/* A new key replays the animation whenever the price changes */}
+                  <p key={currentBid} className="font-heading text-4xl font-bold text-amber animate-in fade-in zoom-in-95 duration-500">
                     {formatRupees(currentBid)}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -406,7 +422,7 @@ function AuctionDetail() {
 
                   {bidders.length > 0 ? (
                     <ul className="space-y-3">
-                      {bidders.map((bidEntry: any) => (
+                      {bidders.map((bidEntry) => (
                         <li
                           key={`${bidEntry.name}-${bidEntry.amount}-${bidEntry.time}`}
                           className="flex items-center justify-between rounded-lg border border-border bg-card p-3"

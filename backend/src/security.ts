@@ -8,7 +8,12 @@ const MINUTE = 60_000;
 const LOCALHOST = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 /** Only the frontend may call the API from a browser. Without FRONTEND_URL, only localhost may. */
-export const corsPolicy = cors({ origin: FRONTEND_ORIGINS.length > 0 ? FRONTEND_ORIGINS : LOCALHOST });
+export const isAllowedOrigin = (origin: string) =>
+  FRONTEND_ORIGINS.length > 0 ? FRONTEND_ORIGINS.includes(origin) : LOCALHOST.test(origin);
+
+export const corsPolicy = cors({
+  origin: (origin, callback) => callback(null, origin !== undefined && isAllowedOrigin(origin)),
+});
 
 // The frontend shows uploaded photos from another origin, which helmet blocks by default.
 export const securityHeaders = helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } });

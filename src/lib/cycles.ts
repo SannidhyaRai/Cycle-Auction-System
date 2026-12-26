@@ -8,3 +8,33 @@ export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const LIMITS = { title: 100, shortText: 45, description: 1000, price: 999_999, minYear: 1900 };
 
 export const formatRupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
+
+/** What the backend sends for one auction, both from the API and as live updates. */
+export type AuctionState = {
+  auction: {
+    id: string;
+    title: string;
+    brand: string;
+    year: number | null;
+    category: string;
+    condition: string | null;
+    seller: string;
+    sellerInitial: string;
+    winnerName: string | null;
+    endTime: string;
+    timeLeft: string;
+    currentBid: number;
+    baseBid: number;
+    bids: number;
+    description: string;
+    ended: boolean;
+    endedAt: string | null;
+    image: string;
+    photos: string[];
+    specs: Record<string, string | null>;
+    /** Only in API responses. Live updates go to everyone, so they leave it out. */
+    isOwner?: boolean;
+  };
+  bidders: { name: string; amount: number; time: string }[];
+  serverTime: string;
+};

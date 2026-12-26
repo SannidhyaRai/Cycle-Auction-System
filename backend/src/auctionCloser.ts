@@ -1,8 +1,9 @@
 import { pool } from "./db.js";
 import { HttpError } from "./errors.js";
 import { cycleTitle, formatRupees } from "./format.js";
+import { publishAuction } from "./live.js";
 
-const CHECK_INTERVAL_MS = 60_000;
+const MAX_WAIT_MS = 60_000;
 
 type Winner = { id: string; name: string; amount: number };
 
@@ -85,6 +86,7 @@ export async function closeAuction(auctionId: number, adminId?: string) {
     }
 
     await connection.commit();
+    publishAuction(auctionId);
     return { endedAt, winner, finalBid: Number(auction.current_bid ?? auction.min_bid ?? 0) };
   } catch (error) {
     await connection.rollback();
@@ -110,12 +112,24 @@ export async function closeExpiredAuctions() {
   }
 }
 
-/** Runs now, then again a minute after each run finishes, so runs never overlap. */
+/** Time until the next auction is due to end, so it can be closed on the dot. */
+async function timeUntilNextEnd() {
+  const [rows] = await pool.query("SELECT MIN(end_time) AS next FROM auction WHERE ended_at IS NULL");
+  const next: Date | null = (rows as any[])[0].next;
+  const wait = next ? next.getTime() - Date.now() + 100 : MAX_WAIT_MS;
+
+  // Already due means closing it just failed, so do not retry in a tight loop.
+  return wait > 0 ? Math.min(wait, MAX_WAIT_MS) : MAX_WAIT_MS;
+}
+
+/** Closes auctions as they end. Each run schedules the next, so runs never overlap. */
 export async function startAuctionCloser() {
+  let wait = MAX_WAIT_MS;
   try {
     await closeExpiredAuctions();
+    wait = await timeUntilNextEnd();
   } catch (error) {
     console.error("[AUCTION CLOSER] Check failed, will retry:", error);
   }
-  setTimeout(startAuctionCloser, CHECK_INTERVAL_MS);
+  setTimeout(startAuctionCloser, wait);
 }

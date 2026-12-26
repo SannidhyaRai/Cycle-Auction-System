@@ -42,7 +42,7 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 
 ## 5. What will make it stand out
 
-- [ ] **Live bidding with WebSockets** instead of polling every 3 seconds.
+- [x] **Live bidding with WebSockets** instead of polling every 3 seconds.
 - [ ] **Outbid notifications**, with an unread badge in the navbar.
 - [ ] **Anti-sniping:** extend the auction by 2 minutes when a bid lands in the last 2 minutes.
 - [ ] **After a win:** show the buyer and seller each other's contact details, with a "mark as handed over" step.
