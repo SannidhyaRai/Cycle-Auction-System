@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import { Camera, TrendingUp, CreditCard, ShieldCheck } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Camera, TrendingUp, Handshake, ShieldCheck } from "lucide-react";
 
 const steps = [
   {
@@ -7,7 +8,7 @@ const steps = [
     step: "01",
     title: "List Your Cycle",
     description:
-      "Create a listing in minutes. Add photos, set your base price, choose auction duration, and describe the condition. Your cycle goes live instantly to all SNU students.",
+      "Create a listing in minutes. Add photos, set your base price, choose auction duration, and describe the condition. Your auction goes live straight away.",
     cta: "Start Listing",
   },
   {
@@ -15,16 +16,16 @@ const steps = [
     step: "02",
     title: "Bids Come In",
     description:
-      "Watch real-time bids roll in from Shiv Nadar University students. The highest bidder is always tracked. You get notified at every milestone.",
-    badge: "Real-time bidding",
+      "Students bid against each other, and the auction page always shows the latest bid. You get notified when the auction ends.",
+    badge: "Live bidding",
   },
   {
-    icon: CreditCard,
+    icon: Handshake,
     step: "03",
-    title: "Winner Pays",
+    title: "Meet and Ride",
     description:
-      "Auction ends, winner pays securely through our payment gateway. Seller gets notified. Exchange happens on campus — safe and simple.",
-    badge: "Secure payments",
+      "When time runs out, the highest bidder wins and both sides are notified. Meet on campus to pay in person and hand over the cycle.",
+    badge: "Pay in person",
   },
 ];
 
@@ -62,9 +63,9 @@ export function HowItWorks() {
               <h3 className="font-heading text-xl font-bold text-card-foreground">{step.title}</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">{step.description}</p>
               {step.cta && (
-                <button className="text-sm font-semibold text-primary hover:text-teal-dark transition-colors">
+                <Link to="/sell" className="inline-block text-sm font-semibold text-primary hover:text-teal-dark transition-colors">
                   {step.cta} →
-                </button>
+                </Link>
               )}
               {step.badge && (
                 <span className="inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">

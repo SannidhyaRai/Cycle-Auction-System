@@ -36,9 +36,9 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 
 ## 4. Honest content
 
-- [ ] Replace the hardcoded homepage stats ("50+ cycles sold", "₹2L+ traded") with real counts, or remove them.
-- [ ] Remove the invented "watching" number.
-- [ ] Remove "Secure payments" and the 5% fee until payments exist.
+- [x] Replace the hardcoded homepage stats ("50+ cycles sold", "₹2L+ traded") with real counts, or remove them.
+- [x] Remove the invented "watching" number.
+- [x] Remove "Secure payments" and the 5% fee until payments exist.
 
 ## 5. What will make it stand out
 
@@ -48,7 +48,7 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 - [ ] **After a win:** show the buyer and seller each other's contact details, with a "mark as handed over" step.
 - [ ] **Search, sorting and pagination** on the auctions page.
 - [ ] Let sellers edit or cancel a listing that has no bids.
-- [ ] **Email verification:** send a link on sign-up. Needs an email service such as Resend or Brevo.
+- [ ] **Email verification and password reset:** send a link by email. Needs an email service such as Resend or Brevo.
 
 ## 6. Code quality: what a reviewer will look at
 

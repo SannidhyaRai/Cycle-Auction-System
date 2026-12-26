@@ -79,7 +79,7 @@ export async function closeAuction(auctionId: number, adminId?: string) {
       await notify(
         winner.id,
         "You won an auction",
-        `You won ${title} with a bid of ${price}. Payment flow will be enabled next.`,
+        `You won ${title} with a bid of ${price}. Pay the seller in person when you collect the cycle.`,
         "AUCTION_WON",
       );
     }

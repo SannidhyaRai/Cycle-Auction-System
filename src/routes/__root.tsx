@@ -41,7 +41,6 @@ export const Route = createRootRoute({
       { property: "og:description", content: "Campus cycle auction marketplace for Shiv Nadar University students." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@CycleHubSNU" },
     ],
     links: [
       {

@@ -12,9 +12,9 @@ export const Route = createFileRoute("/sell")({
   head: () => ({
     meta: [
       { title: "List Your Cycle — CycleHub SNU" },
-      { name: "description", content: "List your cycle for auction. Reach 500+ Shiv Nadar University students. Free to list, 5% on sale." },
+      { name: "description", content: "List your cycle for auction. Reach Shiv Nadar University students. Free to list, no fees." },
       { property: "og:title", content: "List Your Cycle — CycleHub SNU" },
-      { property: "og:description", content: "Reach 500+ SNU students. Free to list, 5% fee on sale." },
+      { property: "og:description", content: "Reach SNU students. Free to list, no fees." },
     ],
   }),
 });
@@ -69,8 +69,6 @@ function SellPage() {
   };
 
   const base = Number(form.basePrice) || 0;
-  const fee = Math.round(base * 0.05);
-  const payout = base - fee;
 
   /** Returns what is wrong with a step, or null if it is complete. */
   const findProblem = (index: number): string | null => {
@@ -175,7 +173,7 @@ function SellPage() {
           </Link>
           <h1 className="font-heading text-4xl font-bold text-foreground md:text-5xl">List Your Cycle</h1>
           <p className="mt-2 text-muted-foreground">
-            Reach 500+ Shiv Nadar University students · Free to list · 5% platform fee on sale
+            Reach Shiv Nadar University students · Free to list · No fees
           </p>
         </div>
       </section>
@@ -323,17 +321,6 @@ function SellPage() {
                     <input value={form.basePrice} onChange={(e) => update("basePrice", e.target.value)} type="number" min={1} max={LIMITS.price} step={1} placeholder="3000" className={inputCls} />
                   </Field>
 
-                  <div className="rounded-xl border border-border bg-surface p-5">
-                    <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">Payout estimate</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">If your cycle sells at the starting bid, here's what you receive.</p>
-                    <div className="mt-4 space-y-2 text-sm">
-                      <div className="flex justify-between"><span className="text-muted-foreground">Sale price</span><span className="font-semibold text-foreground">{formatRupees(base)}</span></div>
-                      <div className="flex justify-between"><span className="text-muted-foreground">Platform fee (5%)</span><span className="font-semibold text-destructive">− {formatRupees(fee)}</span></div>
-                      <div className="flex justify-between border-t border-border pt-2"><span className="font-semibold text-foreground">You receive</span><span className="font-heading text-lg font-bold text-primary">{formatRupees(payout)}</span></div>
-                    </div>
-                    <p className="mt-3 text-xs text-muted-foreground">Final payout is calculated on the winning bid amount.</p>
-                  </div>
-
                   <Field label="Auction Duration*">
                     <div className="grid gap-2 md:grid-cols-4">
                       {DURATIONS.map((d) => (
@@ -363,10 +350,8 @@ function SellPage() {
                     <Row label="Condition" v={form.condition || "—"} />
                     <Row label="Photos" v={`${photos.length} uploaded`} />
                     <Row label="Starting Bid" v={form.basePrice ? formatRupees(base) : "—"} />
-                    <Row label="Platform fee (5%)" v={`− ${formatRupees(fee)}`} />
-                    <Row label="You receive (at start price)" v={formatRupees(payout)} />
                     <Row label="Duration" v={`${form.duration} hours`} />
-                    <p className="pt-2 text-xs text-muted-foreground">By listing you agree to CycleHub SNU's terms. A 5% platform fee is deducted from the final sale price; you receive the rest.</p>
+                    <p className="pt-2 text-xs text-muted-foreground">The winner pays you in person when you hand over the cycle.</p>
                   </div>
                 </div>
               )}

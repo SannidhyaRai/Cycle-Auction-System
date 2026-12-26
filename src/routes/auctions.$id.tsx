@@ -5,7 +5,7 @@ import { Footer } from "@/components/Footer";
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
 import { formatRupees } from "@/lib/cycles";
-import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard, ChevronLeft, ChevronRight, Headset } from "lucide-react";
+import { ArrowLeft, ShieldCheck, MapPin, ChevronLeft, ChevronRight, Headset } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -285,10 +285,6 @@ function AuctionDetail() {
                   {auction.title}
                 </h1>
 
-                <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Eye className="h-4 w-4" /> {auction.watching} watching
-                </p>
-
                 <p className="mt-6 whitespace-pre-line break-words leading-relaxed text-foreground/80">
                   {auction.description}
                 </p>
@@ -476,7 +472,7 @@ function AuctionDetail() {
                   <MapPin className="h-4 w-4 text-primary" /> Campus-only exchange
                 </li>
                 <li className="flex items-center gap-2">
-                  <Headset className="h-4 w-4 text-primary" /> 24/7 Admin Support
+                  <Headset className="h-4 w-4 text-primary" /> Report problems to the admin team
                 </li>
               </ul>
             </aside>

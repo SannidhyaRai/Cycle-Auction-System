@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bike, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
+import { PanelStats } from "@/components/SiteStats";
 import { useAuth, registerApi } from "../lib/auth";
 
 export const Route = createFileRoute("/register")({
@@ -45,7 +46,7 @@ function RegisterPage() {
     if (!email.endsWith("@snu.edu.in")) return toast.error("Use your @snu.edu.in email");
     if (password.length < 6) return toast.error("Password must be at least 6 characters");
     if (password !== confirm) return toast.error("Passwords do not match");
-    if (!agree) return toast.error("Please accept the terms");
+    if (!agree) return toast.error("Please confirm you are a Shiv Nadar University student");
 
     setLoading(true);
     try {
@@ -82,19 +83,15 @@ function RegisterPage() {
           <p className="text-sm font-semibold uppercase tracking-widest text-primary">SNU's Cycle Marketplace</p>
           <h1 className="mt-3 font-heading text-5xl font-bold leading-tight">Bid. Win. Ride.</h1>
           <p className="mt-4 text-background/70">
-            Join 500+ Shiv Nadar University students buying and selling cycles on campus. Built for the SNU community.
+            Join Shiv Nadar University students buying and selling cycles on campus. Built for the SNU community.
           </p>
           <ul className="mt-8 space-y-3 text-sm text-background/80">
             <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Only @snu.edu.in email addresses can join</li>
-            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Secure transactions on campus</li>
-            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Exclusive access to 200+ cycle listings</li>
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Meet and pay in person on campus</li>
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Bid live on cycles listed by students</li>
           </ul>
         </div>
-        <div className="grid grid-cols-3 gap-4 text-center">
-          {[["500+","Students"],["200+","Cycles Sold"],["₹2L+","Traded"]].map(([n,l])=>(
-            <div key={l}><p className="font-heading text-2xl font-bold text-primary">{n}</p><p className="text-xs text-background/60">{l}</p></div>
-          ))}
-        </div>
+        <PanelStats />
       </aside>
 
       <main className="flex items-center justify-center p-6 md:p-12 bg-background">
@@ -134,7 +131,7 @@ function RegisterPage() {
             </div>
             <label className="flex items-start gap-2 text-xs text-muted-foreground">
               <input type="checkbox" name="agree" className="mt-0.5 rounded border-input" />
-              <span>I agree to the <a className="text-primary font-semibold" href="#">Terms of Service</a> and <a className="text-primary font-semibold" href="#">Community Guidelines</a>. I confirm I am a Shiv Nadar University student.</span>
+              <span>I confirm I am a Shiv Nadar University student.</span>
             </label>
             <button type="submit" disabled={loading} className="w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition disabled:opacity-50">
               {loading ? "Creating account..." : "Create Account"}

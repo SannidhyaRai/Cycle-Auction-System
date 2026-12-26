@@ -1,8 +1,13 @@
 import { motion } from "framer-motion";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { StatsBar } from "@/components/SiteStats";
+import { useSiteStats } from "@/hooks/use-site-stats";
 
 export function HeroSection() {
+  const stats = useSiteStats();
+  const live = stats?.liveAuctions ?? 0;
+
   return (
     <section className="relative overflow-hidden pt-16">
       {/* Background decorative circles */}
@@ -20,10 +25,16 @@ export function HeroSection() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
-            <span className="inline-flex items-center gap-2 rounded-full border border-live/30 bg-live/10 px-4 py-1.5 text-xs font-semibold text-live">
-              <span className="h-1.5 w-1.5 rounded-full bg-live animate-pulse" />
-              Live Auctions Running Now
-            </span>
+            {live > 0 ? (
+              <span className="inline-flex items-center gap-2 rounded-full border border-live/30 bg-live/10 px-4 py-1.5 text-xs font-semibold text-live">
+                <span className="h-1.5 w-1.5 rounded-full bg-live animate-pulse" />
+                {live} live auction{live === 1 ? "" : "s"} right now
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full border border-border bg-surface px-4 py-1.5 text-xs font-semibold text-muted-foreground">
+                Campus cycle auctions
+              </span>
+            )}
           </motion.div>
 
           <motion.h1
@@ -62,47 +73,10 @@ export function HeroSection() {
               <ChevronRight className="h-4 w-4" />
             </Link>
           </motion.div>
-
-          <motion.div
-            className="flex items-center gap-3"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.5 }}
-          >
-            <div className="flex -space-x-2">
-              {["A", "P", "R", "S"].map((letter, i) => (
-                <div
-                  key={letter}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-primary text-xs font-bold text-primary-foreground"
-                  style={{ zIndex: 4 - i }}
-                >
-                  {letter}
-                </div>
-              ))}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">100+</span> Shiv Nadar University students already bidding
-            </p>
-          </motion.div>
         </div>
       </div>
 
-      {/* Stats bar */}
-      <div className="border-y border-border bg-surface">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-6 py-6 md:grid-cols-4">
-          {[
-            { value: "100+", label: "Active Students" },
-            { value: "50+", label: "Cycles Sold" },
-            { value: "SNU", label: "Students Only" },
-            { value: "₹2L+", label: "Total Traded" },
-          ].map((stat) => (
-            <div key={stat.label} className="text-center">
-              <p className="font-heading text-2xl font-bold text-foreground">{stat.value}</p>
-              <p className="text-xs text-muted-foreground">{stat.label}</p>
-            </div>
-          ))}
-        </div>
-      </div>
+      <StatsBar stats={stats} />
     </section>
   );
 }

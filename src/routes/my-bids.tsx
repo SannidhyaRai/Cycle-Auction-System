@@ -106,7 +106,7 @@ function MyBidsPage() {
                   </div>
                   {bid.hasEnded && (
                     <p className="mt-4 text-sm text-muted-foreground">
-                      {bid.isWinner ? "You won this auction. Payment collection will be added next." : "This auction has ended."}
+                      {bid.isWinner ? "You won this auction. Pay the seller in person when you collect the cycle." : "This auction has ended."}
                     </p>
                   )}
                 </div>

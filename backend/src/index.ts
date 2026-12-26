@@ -64,7 +64,6 @@ const auctionToResponse = (row: any) => {
     currentBid,
     baseBid: Number(row.min_bid ?? 0),
     bids: Number(row.bidCount ?? 0),
-    watching: 10 + (Number(row.auction_id) % 6) * 8,
     description: row.description ?? "No description available.",
     endingSoon: !isEnded && remainingMs < 3600000,
     ended: isEnded,
@@ -152,6 +151,25 @@ const bidToResponse = (row: any) => {
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
 });
+
+app.get("/api/stats", asyncHandler(async (req, res) => {
+  const [rows] = await pool.query(
+    `SELECT (SELECT COUNT(*) FROM student) AS students,
+            COALESCE(SUM(ended_at IS NULL AND end_time > ?), 0) AS liveAuctions,
+            COUNT(winner_id) AS auctionsWon,
+            COALESCE(SUM(IF(winner_id IS NULL, 0, current_bid)), 0) AS winningBidsTotal
+     FROM auction`,
+    [new Date()],
+  );
+  const { students, liveAuctions, auctionsWon, winningBidsTotal } = (rows as any[])[0];
+
+  res.json({
+    students: Number(students),
+    liveAuctions: Number(liveAuctions),
+    auctionsWon: Number(auctionsWon),
+    winningBidsTotal: Number(winningBidsTotal),
+  });
+}));
 
 app.get("/api/auctions", asyncHandler(async (req, res) => {
   try {

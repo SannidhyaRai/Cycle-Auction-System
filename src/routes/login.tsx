@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bike } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
+import { PanelStats } from "@/components/SiteStats";
 import { useAuth, loginApi } from "../lib/auth";
 
 export const Route = createFileRoute("/login")({
@@ -57,16 +58,12 @@ function LoginPage() {
             Log back in to check your bids, manage your listings, and stay ahead of the competition on campus.
           </p>
           <ul className="mt-8 space-y-3 text-sm text-background/80">
-            <li>• Track your active bids in real time</li>
+            <li>• Track your active bids</li>
             <li>• Manage your cycle listings easily</li>
-            <li>• View your earnings & transaction history</li>
+            <li>• Get notified when an auction ends</li>
           </ul>
         </div>
-        <div className="grid grid-cols-3 gap-4 text-center">
-          {[["500+","Students"],["200+","Cycles Sold"],["₹2L+","Traded"]].map(([n,l])=>(
-            <div key={l}><p className="font-heading text-2xl font-bold text-primary">{n}</p><p className="text-xs text-background/60">{l}</p></div>
-          ))}
-        </div>
+        <PanelStats />
       </aside>
 
       <main className="flex items-center justify-center p-6 md:p-12 bg-background">
@@ -86,15 +83,9 @@ function LoginPage() {
               <input name="email" type="email" placeholder="you@snu.edu.in" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
             </div>
             <div>
-              <div className="flex justify-between mb-1.5">
-                <label className="block text-sm font-semibold">Password</label>
-                <button type="button" className="text-xs text-primary font-semibold">Forgot password?</button>
-              </div>
+              <label className="block text-sm font-semibold mb-1.5">Password</label>
               <input name="password" type="password" className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
             </div>
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input type="checkbox" className="rounded border-input" /> Keep me logged in
-            </label>
             <button type="submit" disabled={loading} className="w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition disabled:opacity-50">
               {loading ? "Logging in..." : "Log In"}
             </button>

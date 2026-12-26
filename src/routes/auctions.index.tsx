@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { API_URL } from "@/lib/config";
 import { CATEGORIES, CONDITIONS, formatRupees } from "@/lib/cycles";
 import cycle1 from "@/assets/cycle-1.jpg";
-import { Plus, Eye, Gavel } from "lucide-react";
+import { Plus, Gavel } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 export const Route = createFileRoute("/auctions/")({
@@ -34,7 +34,6 @@ type AuctionSummary = {
   currentBid: number;
   baseBid: number;
   bids: number;
-  watching: number;
   description: string;
   endingSoon: boolean;
   ended: boolean;
@@ -97,7 +96,7 @@ function AuctionsPage() {
                 Browse Auctions
               </h1>
               <p className="mt-2 text-muted-foreground">
-                For Shiv Nadar University students · Secure payments · Campus exchange
+                For Shiv Nadar University students · Pay in person · Campus exchange
               </p>
             </div>
 
@@ -242,7 +241,6 @@ function AuctionsPage() {
                         </p>
                         <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
                           <Gavel className="h-3 w-3" /> {a.bids} bids
-                          <Eye className="h-3 w-3 ml-1" /> {a.watching} watching
                         </p>
                       </div>
 
