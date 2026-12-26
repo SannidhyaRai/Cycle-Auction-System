@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
-import { CATEGORIES, CONDITIONS, DURATIONS, formatRupees, LIMITS } from "@/lib/cycles";
+import { CATEGORIES, CONDITIONS, DURATIONS, formatRupees, IMAGE_TYPES, LIMITS } from "@/lib/cycles";
 import { Bike, Check, ArrowRight, MapPin, ArrowLeft, ImagePlus, X } from "lucide-react";
 import { useState, useRef } from "react";
 import { toast } from "sonner";
@@ -12,7 +12,7 @@ export const Route = createFileRoute("/sell")({
   head: () => ({
     meta: [
       { title: "List Your Cycle — CycleHub SNU" },
-      { name: "description", content: "List your cycle for auction. Reach 500+ verified Shiv Nadar University students. Free to list, 5% on sale." },
+      { name: "description", content: "List your cycle for auction. Reach 500+ Shiv Nadar University students. Free to list, 5% on sale." },
       { property: "og:title", content: "List Your Cycle — CycleHub SNU" },
       { property: "og:description", content: "Reach 500+ SNU students. Free to list, 5% fee on sale." },
     ],
@@ -43,8 +43,8 @@ function SellPage() {
     const arr = Array.from(files).slice(0, MAX_PHOTOS - photos.length);
     const accepted: { url: string; name: string }[] = [];
     for (const f of arr) {
-      if (!f.type.startsWith("image/")) {
-        toast.error(`${f.name} is not an image`);
+      if (!IMAGE_TYPES.includes(f.type)) {
+        toast.error(`${f.name} is not a JPG, PNG or WebP image`);
         continue;
       }
       if (f.size > 5 * 1024 * 1024) {
@@ -175,7 +175,7 @@ function SellPage() {
           </Link>
           <h1 className="font-heading text-4xl font-bold text-foreground md:text-5xl">List Your Cycle</h1>
           <p className="mt-2 text-muted-foreground">
-            Reach 500+ verified Shiv Nadar University students · Free to list · 5% platform fee on sale
+            Reach 500+ Shiv Nadar University students · Free to list · 5% platform fee on sale
           </p>
         </div>
       </section>
@@ -275,7 +275,7 @@ function SellPage() {
                     <input
                       ref={fileRef}
                       type="file"
-                      accept="image/*"
+                      accept={IMAGE_TYPES.join(",")}
                       multiple
                       className="hidden"
                       onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}
@@ -288,7 +288,7 @@ function SellPage() {
                     >
                       <ImagePlus className="mx-auto h-8 w-8 text-primary" />
                       <p className="mt-2 font-semibold text-foreground">Drag photos here or click to browse</p>
-                      <p className="mt-1 text-xs">JPG, PNG, max 5MB each</p>
+                      <p className="mt-1 text-xs">JPG, PNG or WebP, max 5MB each</p>
                     </div>
 
                     {photos.length > 0 && (

@@ -15,7 +15,7 @@ const steps = [
     step: "02",
     title: "Bids Come In",
     description:
-      "Watch real-time bids roll in from verified Shiv Nadar University students. The highest bidder is always tracked. You get notified at every milestone.",
+      "Watch real-time bids roll in from Shiv Nadar University students. The highest bidder is always tracked. You get notified at every milestone.",
     badge: "Real-time bidding",
   },
   {
@@ -84,11 +84,10 @@ export function HowItWorks() {
           transition={{ duration: 0.5 }}
         >
           <ShieldCheck className="mx-auto h-10 w-10 text-primary mb-3" />
-          <h3 className="font-heading text-xl font-bold text-foreground">SNU Verified Community</h3>
+          <h3 className="font-heading text-xl font-bold text-foreground">SNU Student Community</h3>
           <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground leading-relaxed">
-            Every user is verified with their Shiv Nadar University student ID.
-            No strangers — only your campus community. Bid and sell with confidence
-            knowing everyone is a fellow student.
+            Sign-up is limited to @snu.edu.in email addresses.
+            Buy and sell within the campus community, and meet in person to hand over the cycle.
           </p>
         </motion.div>
       </div>

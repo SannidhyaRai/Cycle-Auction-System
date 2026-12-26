@@ -82,10 +82,10 @@ function RegisterPage() {
           <p className="text-sm font-semibold uppercase tracking-widest text-primary">SNU's Cycle Marketplace</p>
           <h1 className="mt-3 font-heading text-5xl font-bold leading-tight">Bid. Win. Ride.</h1>
           <p className="mt-4 text-background/70">
-            Join 500+ Shiv Nadar University students buying and selling cycles on campus. Verified, safe, and built for the SNU community.
+            Join 500+ Shiv Nadar University students buying and selling cycles on campus. Built for the SNU community.
           </p>
           <ul className="mt-8 space-y-3 text-sm text-background/80">
-            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> SNU verified buyers & sellers only</li>
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Only @snu.edu.in email addresses can join</li>
             <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Secure transactions on campus</li>
             <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Exclusive access to 200+ cycle listings</li>
           </ul>
@@ -144,7 +144,7 @@ function RegisterPage() {
           <p className="mt-6 text-sm text-muted-foreground text-center">
             Already have an account? <Link to="/login" className="text-primary font-semibold">Log In Instead</Link>
           </p>
-          <p className="mt-6 text-xs text-muted-foreground text-center">SNU email verification keeps the community safe</p>
+          <p className="mt-6 text-xs text-muted-foreground text-center">Sign-up requires an @snu.edu.in email address</p>
         </div>
       </main>
     </div>

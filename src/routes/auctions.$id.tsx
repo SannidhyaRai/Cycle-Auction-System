@@ -53,7 +53,7 @@ export const Route = createFileRoute("/auctions/$id")({
   ),
   errorComponent: ({ error }) => (
     <div className="min-h-screen flex items-center justify-center px-6">
-      <p className="text-destructive">{error.message}</p>
+      <p className="text-destructive">{error instanceof Error ? error.message : "Failed to load auction"}</p>
     </div>
   ),
 });
@@ -313,7 +313,7 @@ function AuctionDetail() {
                   <div className="flex-1">
                     <p className="font-semibold text-foreground">{auction.seller}</p>
                     <p className="text-xs text-muted-foreground">
-                      SNU Verified · Campus listing
+                      Campus listing
                     </p>
                   </div>
                 </div>
@@ -436,7 +436,7 @@ function AuctionDetail() {
                   </div>
                 )}
                 <p className="mt-3 text-xs text-muted-foreground">
-                  You must be a verified SNU student to bid.{" "}
+                  You need an account with an @snu.edu.in email to bid.{" "}
                   <Link to="/register" className="font-semibold text-primary">
                     Register free
                   </Link>
@@ -470,7 +470,7 @@ function AuctionDetail() {
 
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-primary" /> SNU verified seller
+                  <ShieldCheck className="h-4 w-4 text-primary" /> @snu.edu.in email required to join
                 </li>
                 <li className="flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-primary" /> Campus-only exchange

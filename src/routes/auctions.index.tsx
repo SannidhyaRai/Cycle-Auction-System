@@ -12,7 +12,7 @@ export const Route = createFileRoute("/auctions/")({
   head: () => ({
     meta: [
       { title: "Browse Auctions — CycleHub SNU" },
-      { name: "description", content: "Browse live cycle auctions from verified Shiv Nadar University students. Bid, win, and ride." },
+      { name: "description", content: "Browse live cycle auctions from Shiv Nadar University students. Bid, win, and ride." },
       { property: "og:title", content: "Browse Auctions — CycleHub SNU" },
       { property: "og:description", content: "Live cycle auctions on the SNU campus marketplace." },
     ],
@@ -97,7 +97,7 @@ function AuctionsPage() {
                 Browse Auctions
               </h1>
               <p className="mt-2 text-muted-foreground">
-                Verified Shiv Nadar University students only · Secure payments · Campus exchange
+                For Shiv Nadar University students · Secure payments · Campus exchange
               </p>
             </div>
 

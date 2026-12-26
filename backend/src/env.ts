@@ -21,3 +21,21 @@ function requireJwtSecret(): string {
 }
 
 export const JWT_SECRET = requireJwtSecret();
+
+/** Addresses the frontend is served from, comma-separated, e.g. https://cyclehub.vercel.app */
+export const FRONTEND_ORIGINS = (process.env.FRONTEND_URL ?? "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+/**
+ * How many proxies sit in front of the backend: 0 locally, 1 on hosts such as Render.
+ * If it is too low, all visitors seem to share one address and one rate limit.
+ * If it is too high, visitors can fake their address to avoid the limits.
+ */
+export const TRUST_PROXY = Number(process.env.TRUST_PROXY || 0);
+
+if (!Number.isInteger(TRUST_PROXY) || TRUST_PROXY < 0) {
+  console.error("FATAL ERROR: TRUST_PROXY must be a whole number, such as 0 or 1.");
+  process.exit(1);
+}

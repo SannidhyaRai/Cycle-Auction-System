@@ -93,7 +93,7 @@ export function HeroSection() {
           {[
             { value: "100+", label: "Active Students" },
             { value: "50+", label: "Cycles Sold" },
-            { value: "SNU", label: "Verified Platform" },
+            { value: "SNU", label: "Students Only" },
             { value: "₹2L+", label: "Total Traded" },
           ].map((stat) => (
             <div key={stat.label} className="text-center">

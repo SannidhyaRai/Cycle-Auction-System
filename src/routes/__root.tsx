@@ -35,7 +35,7 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "CycleHub SNU — Campus Cycle Auction" },
-      { name: "description", content: "Buy and sell cycles on campus. Verified SNU students only." },
+      { name: "description", content: "Buy and sell cycles on campus. For SNU students." },
       { name: "author", content: "CycleHub SNU" },
       { property: "og:title", content: "CycleHub SNU" },
       { property: "og:description", content: "Campus cycle auction marketplace for Shiv Nadar University students." },

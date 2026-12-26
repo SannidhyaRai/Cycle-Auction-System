@@ -27,12 +27,12 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 
 ## 3. Security basics
 
-- [ ] Accept only JPG, PNG and WebP uploads, check the actual file contents, and choose the file extension on the server.
-- [ ] Rate-limit login and registration.
+- [x] Accept only JPG, PNG and WebP uploads, check the actual file contents, and choose the file extension on the server.
+- [x] Rate-limit login and registration.
 - [x] Enforce the minimum password length on the server.
-- [ ] Limit CORS to the frontend's address and add `helmet`.
-- [ ] Verify email addresses, or stop calling users "verified".
-- [ ] Run `npm audit fix` in both apps, then re-test.
+- [x] Limit CORS to the frontend's address and add `helmet`.
+- [x] Stop calling users "verified", because email addresses are not checked.
+- [x] Run `npm audit fix` in both apps, then re-test.
 
 ## 4. Honest content
 
@@ -48,6 +48,7 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 - [ ] **After a win:** show the buyer and seller each other's contact details, with a "mark as handed over" step.
 - [ ] **Search, sorting and pagination** on the auctions page.
 - [ ] Let sellers edit or cancel a listing that has no bids.
+- [ ] **Email verification:** send a link on sign-up. Needs an email service such as Resend or Brevo.
 
 ## 6. Code quality: what a reviewer will look at
 
@@ -56,11 +57,12 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 - [ ] Add GitHub Actions to run lint, type checks, tests and the build.
 - [ ] Fetch cover photos in the main auction query instead of one query per auction.
 - [ ] Replace `any` with real types and clear the 17 lint errors.
-- [ ] Add `tsx` to the backend's dev dependencies.
+- [x] Add `tsx` to the backend's dev dependencies.
 - [ ] Delete `backend/*.err`, `backend/scratch/`, unused UI components and dependencies, and one of the two lockfiles.
 
 ## 7. Presentation
 
+- [ ] **Fix the frontend deployment steps (confirmed).** The README says to deploy `dist/client` to Vercel, but the build targets Cloudflare and that folder has no HTML. Deploy to Cloudflare Workers, or switch the build to Vercel. `npm run preview` fails for the same reason.
 - [ ] Deploy a live demo, with uploads in Cloudinary or similar so images survive restarts.
 - [ ] Add a seed script with sample auctions and a demo student account. Keep any public demo admin read-only.
 - [ ] Put the demo link, screenshots and a short GIF of live bidding at the top of the README.

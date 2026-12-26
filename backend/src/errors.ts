@@ -28,7 +28,12 @@ export function errorHandler(error: any, req: Request, res: Response, next: Next
   }
 
   if (error instanceof multer.MulterError) {
-    return res.status(400).json({ message: error.message });
+    const messages: Record<string, string> = {
+      LIMIT_FILE_SIZE: "Each photo must be 5MB or smaller",
+      LIMIT_FILE_COUNT: "You can upload up to 6 photos",
+      LIMIT_UNEXPECTED_FILE: "You can upload up to 6 photos",
+    };
+    return res.status(400).json({ message: messages[error.code] ?? "Invalid upload" });
   }
 
   // Raised by express.json() for malformed or oversized bodies.

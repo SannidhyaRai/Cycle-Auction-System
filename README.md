@@ -105,7 +105,7 @@ JWT_SECRET=
 PUBLIC_BACKEND_URL=http://localhost:4000
 ```
 
-The backend does not start without a `JWT_SECRET` of at least 32 characters. Generate one with:
+The backend does not start without a `JWT_SECRET` of at least 32 characters. Generate one with the command below. `FRONTEND_URL` and `TRUST_PROXY` are only needed when deployed (see the Render section).
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
@@ -246,7 +246,12 @@ DB_PASSWORD=your_aiven_password
 PORT=10000
 JWT_SECRET=replace_with_a_long_secret
 PUBLIC_BACKEND_URL=https://your-backend-service.onrender.com
+FRONTEND_URL=https://your-frontend.vercel.app
+TRUST_PROXY=1
 ```
+
+- `FRONTEND_URL`: the only site allowed to call the API from a browser. Separate several with commas. Without it, only `localhost` is allowed.
+- `TRUST_PROXY`: Render puts one proxy in front of the app. Without this, all visitors share one rate limit.
 
 ### Database on Aiven
 

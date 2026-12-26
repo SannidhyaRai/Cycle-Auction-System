@@ -103,7 +103,7 @@ function LoginPage() {
           <p className="mt-6 text-sm text-muted-foreground text-center">
             New to CycleHub? <Link to="/register" className="text-primary font-semibold">Create an Account</Link>
           </p>
-          <p className="mt-8 text-xs text-muted-foreground text-center">SNU students only · Verified community</p>
+          <p className="mt-8 text-xs text-muted-foreground text-center">For SNU students · @snu.edu.in email required</p>
         </div>
       </main>
     </div>

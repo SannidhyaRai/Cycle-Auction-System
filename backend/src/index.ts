@@ -1,10 +1,9 @@
-import "./env.js";
+import { TRUST_PROXY } from "./env.js";
 import express, { Response } from "express";
-import cors from "cors";
 import { dbReady, pool } from "./db.js";
 import { adminMiddleware, authMiddleware, AuthRequest, generateToken, optionalAuthMiddleware } from "./auth.js";
 import { closeAuction, startAuctionCloser } from "./auctionCloser.js";
-import { asyncHandler, errorHandler, HttpError } from "./errors.js";
+import { asyncHandler, errorHandler } from "./errors.js";
 import { cycleTitle, formatRupees } from "./format.js";
 import {
   bidSchema,
@@ -15,44 +14,17 @@ import {
   loginSchema,
   registerSchema,
 } from "./validation.js";
+import { corsPolicy, loginLimiters, registerLimiter, securityHeaders } from "./security.js";
+import { deleteImages, MAX_PHOTOS, saveImages, upload, UPLOAD_DIR } from "./uploads.js";
 import bcrypt from "bcryptjs";
-import multer from "multer";
-import path from "path";
-import fs from "fs";
 
 const app = express();
-app.use(cors());
+app.set("trust proxy", TRUST_PROXY);
+app.use(securityHeaders);
+app.use(corsPolicy);
 app.use(express.json());
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
-
-const storage = multer.diskStorage({
-  destination: (req: any, file: any, cb: any) => {
-    const uploadDir = path.join(process.cwd(), 'uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-    cb(null, uploadDir);
-  },
-  filename: (req: any, file: any, cb: any) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const ext = path.extname(file.originalname);
-    cb(null, `cycle-${uniqueSuffix}${ext}`);
-  }
-});
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (req: any, file: any, cb: any) => {
-    if (file.mimetype.startsWith('image/')) {
-      cb(null, true);
-    } else {
-      cb(new HttpError(400, 'Only images are allowed'));
-    }
-  }
-});
+app.use("/uploads", express.static(UPLOAD_DIR, { index: false }));
 
 const port = Number(process.env.PORT || 4000);
 const ACTIVE_COMPLAINT_STATUSES = ["OPEN", "UNDER_REVIEW"];
@@ -398,7 +370,7 @@ app.post("/api/auctions/:id/complaints", authMiddleware, asyncHandler(async (req
   }
 }));
 
-app.post("/api/register", asyncHandler(async (req, res) => {
+app.post("/api/register", registerLimiter, asyncHandler(async (req, res) => {
   const { name, email, contact, password, rollNumber, branch, year, hostel } = registerSchema.parse(req.body);
 
   try {
@@ -451,7 +423,7 @@ app.post("/api/register", asyncHandler(async (req, res) => {
   }
 }));
 
-app.post("/api/login", asyncHandler(async (req, res) => {
+app.post("/api/login", loginLimiters, asyncHandler(async (req, res) => {
   const { email, password } = loginSchema.parse(req.body);
 
   try {
@@ -501,26 +473,28 @@ app.post("/api/login", asyncHandler(async (req, res) => {
 }));
 
 app.post("/api/upload", authMiddleware, upload.single("photo"), asyncHandler(async (req: AuthRequest, res: Response) => {
-  if (!(req as any).file) {
+  const file = (req as any).file;
+  if (!file) {
     return res.status(400).json({ message: "No file uploaded" });
   }
 
-  const filename = (req as any).file.filename;
-  const url = `/uploads/${filename}`;
+  const [url] = await saveImages([file]);
+  const filename = url.replace("/uploads/", "");
 
   res.json({ success: true, url, filename });
 }));
 
-app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), asyncHandler(async (req: AuthRequest, res: Response) => {
+app.post("/api/list-cycle", authMiddleware, upload.array("photos", MAX_PHOTOS), asyncHandler(async (req: AuthRequest, res: Response) => {
   const studentId = req.studentId;
 
   const { title, brand, model, year, category, condition, color, wheel, gears, brakes, weight, description, basePrice, duration } = listingSchema.parse(req.body);
-  const photoUrls = (req as any).files ? ((req as any).files as any[]).map(f => `/uploads/${f.filename}`) : [];
+  const files = ((req as any).files ?? []) as { buffer: Buffer }[];
 
-  if (photoUrls.length === 0) {
+  if (files.length === 0) {
     return res.status(400).json({ message: "At least one photo required" });
   }
 
+  const photoUrls = await saveImages(files);
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -560,6 +534,7 @@ app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), asyncHand
     });
   } catch (error) {
     await connection.rollback();
+    await deleteImages(photoUrls);
     console.error("[LIST-CYCLE] Error:", error);
     res.status(500).json({ message: "Failed to create listing" });
   } finally {
