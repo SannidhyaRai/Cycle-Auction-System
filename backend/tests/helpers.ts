@@ -4,9 +4,9 @@ import { AddressInfo } from "net";
 import { afterAll, beforeAll, expect, vi } from "vitest";
 import { WebSocket } from "ws";
 import { app } from "../src/app.js";
-import { generateToken } from "../src/auth.js";
+import { generateToken } from "../src/middleware/auth.js";
 import { pool } from "../src/db.js";
-import { startLiveUpdates } from "../src/live.js";
+import { startLiveUpdates } from "../src/services/live.js";
 
 export const SECOND = 1000;
 export const MINUTE = 60 * SECOND;

@@ -1,29 +1,19 @@
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
 import { API_URL } from "@/lib/config";
-import { formatRupees } from "@/lib/cycles";
+import { formatRupees, type Auction } from "@/lib/cycles";
 import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export function FeaturedAuctions() {
-  const [auctions, setAuctions] = useState<any[]>([]);
+  const [auctions, setAuctions] = useState<Auction[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch(`${API_URL}/api/auctions`)
       .then(res => res.json())
-      .then(data => {
-        setAuctions((data.auctions || []).filter((a: any) => !a.ended).slice(0, 3).map((a: any) => ({
-          id: a.id,
-          image: a.image,
-          title: a.title,
-          seller: a.seller,
-          sellerInitial: a.sellerInitial,
-          condition: a.condition,
-          timeLeft: a.timeLeft,
-          currentBid: formatRupees(a.currentBid),
-          bids: a.bids,
-        })));
+      .then((data: { auctions?: Auction[] }) => {
+        setAuctions((data.auctions ?? []).filter((auction) => !auction.ended).slice(0, 3));
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -62,11 +52,11 @@ export function FeaturedAuctions() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {auctions.map((auction, i) => (
+          {auctions.map((auction) => (
             <Link
               key={auction.id}
               to="/auctions/$id"
-              params={{ id: String(auction.id) }}
+              params={{ id: auction.id }}
               className="group cursor-pointer overflow-hidden rounded-2xl border border-border bg-card shadow-md transition-all duration-300 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1"
             >
               <div className="relative overflow-hidden bg-muted">
@@ -110,7 +100,7 @@ export function FeaturedAuctions() {
                   <div className="flex items-end justify-between pt-2 border-t border-border">
                     <div>
                       <p className="text-xs text-muted-foreground">Current Bid</p>
-                      <p className="font-heading text-2xl font-bold text-foreground">{auction.currentBid}</p>
+                      <p className="font-heading text-2xl font-bold text-foreground">{formatRupees(auction.currentBid)}</p>
                       <p className="text-xs text-muted-foreground">{auction.bids} bids</p>
                     </div>
                     <span className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors group-hover:bg-teal-dark">

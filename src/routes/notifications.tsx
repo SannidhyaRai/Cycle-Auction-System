@@ -5,7 +5,7 @@ import { API_URL } from "@/lib/config";
 import { useNotifications, type NotificationItem } from "@/lib/notifications";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bell, CheckCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/notifications")({
@@ -18,7 +18,7 @@ function NotificationsPage() {
   const { token, loading: authLoading } = useAuth();
   const { unreadCount, latest, markRead } = useNotifications();
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     if (!token) {
       setLoading(false);
       return;
@@ -38,12 +38,13 @@ function NotificationsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
-  // Also reload when something arrives, or is read in another tab.
+  // The live values are not used here, but a change means that something arrived, or was
+  // read in another tab.
   useEffect(() => {
     if (!authLoading) fetchNotifications();
-  }, [token, authLoading, unreadCount, latest?.id, latest?.message]);
+  }, [fetchNotifications, authLoading, unreadCount, latest?.id, latest?.message]);
 
   const markAllRead = async () => {
     if (!token) return;

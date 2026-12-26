@@ -3,7 +3,8 @@ import { Bike } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
 import { PanelStats } from "@/components/SiteStats";
-import { useAuth, loginApi } from "../lib/auth";
+import { loginApi } from "@/lib/accounts";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -35,8 +36,8 @@ function LoginPage() {
       login(user, token);
       toast.success(`Welcome back, ${user.name}!`);
       navigate({ to: "/" });
-    } catch (err: any) {
-      toast.error(err.message || "Login failed");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Login failed");
     } finally {
       setLoading(false);
     }

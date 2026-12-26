@@ -2,8 +2,7 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { API_URL } from "@/lib/config";
-import { CATEGORIES, CONDITIONS, formatRupees } from "@/lib/cycles";
-import cycle1 from "@/assets/cycle-1.jpg";
+import { CATEGORIES, CONDITIONS, formatRupees, type Auction } from "@/lib/cycles";
 import { Plus, Gavel } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -22,33 +21,11 @@ export const Route = createFileRoute("/auctions/")({
 const categories = ["All", ...CATEGORIES];
 const conditions = ["All", ...CONDITIONS];
 
-type AuctionSummary = {
-  id: number;
-  cycleId: number;
-  title: string;
-  brand: string;
-  year: number | null;
-  category: string;
-  condition: string | null;
-  seller: string;
-  currentBid: number;
-  baseBid: number;
-  bids: number;
-  description: string;
-  endingSoon: boolean;
-  ended: boolean;
-  timeLeft?: string;
-  image?: string;
-  photo?: string;
-};
-
-const defaultPhoto = cycle1;
-
 function AuctionsPage() {
   const [cat, setCat] = useState("All");
   const [cond, setCond] = useState("All");
   const [status, setStatus] = useState<"live" | "ended">("live");
-  const [list, setList] = useState<AuctionSummary[]>([]);
+  const [list, setList] = useState<Auction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -193,7 +170,7 @@ function AuctionsPage() {
                 >
                   <div className="relative overflow-hidden">
                     <img
-                      src={a.image || (a.photo ? `${API_URL}${a.photo}` : defaultPhoto)}
+                      src={a.image}
                       alt={a.title}
                       loading="lazy"
                       className="h-52 w-full object-cover transition-transform duration-500 group-hover:scale-105"

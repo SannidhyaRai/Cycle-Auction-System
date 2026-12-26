@@ -52,13 +52,13 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 
 ## 6. Code quality: what a reviewer will look at
 
-- [ ] Split `backend/src/app.ts` (about 800 lines) into routes, services and middleware.
+- [x] Split `backend/src/app.ts` (about 800 lines) into routes, services and middleware.
 - [x] Test the bidding rules, two simultaneous bids, auction closing and admin access.
 - [x] Add GitHub Actions to run type checks, tests and the build.
-- [ ] Fetch cover photos in the main auction query instead of one query per auction.
-- [ ] Replace `any` with real types and clear the 60 lint errors (11 in the frontend, 49 in the backend). Then add `npm run lint` to GitHub Actions.
+- [x] Fetch cover photos in the main auction query instead of one query per auction.
+- [x] Replace `any` with real types and clear the 60 lint errors (11 in the frontend, 49 in the backend). Then add `npm run lint` to GitHub Actions.
 - [x] Add `tsx` to the backend's dev dependencies.
-- [ ] Delete `backend/*.err`, `backend/scratch/`, unused UI components and dependencies, and one of the two lockfiles.
+- [x] Delete `backend/*.err`, `backend/scratch/`, unused UI components and dependencies, and one of the two lockfiles.
 
 ## 7. Presentation
 

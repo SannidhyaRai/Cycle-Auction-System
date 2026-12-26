@@ -3,7 +3,8 @@ import { Bike, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
 import { PanelStats } from "@/components/SiteStats";
-import { useAuth, registerApi } from "../lib/auth";
+import { registerApi } from "@/lib/accounts";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/register")({
   component: RegisterPage,
@@ -63,8 +64,8 @@ function RegisterPage() {
       login(user, token);
       toast.success(`Welcome, ${user.name}!`);
       navigate({ to: "/profile" });
-    } catch (err: any) {
-      toast.error(err.message || "Registration failed");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Registration failed");
     } finally {
       setLoading(false);
     }

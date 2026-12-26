@@ -1,18 +1,32 @@
 "use client";
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bike, Gavel, Tag, Clock, Trophy } from "lucide-react";
+import { Bike, Gavel, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { API_URL } from "@/lib/config";
 import { useAuth } from "@/lib/auth";
 import { formatRupees } from "@/lib/cycles";
+
+type Bid = {
+  bidId: number;
+  auctionId: number;
+  cycleTitle: string;
+  sellerName: string;
+  amount: number;
+  currentBid: number;
+  endTime: string;
+  hasEnded: boolean;
+  isWinning: boolean;
+  isWinner: boolean;
+  handedOver: boolean;
+};
 
 export const Route = createFileRoute("/my-bids")({
   component: MyBidsPage,
 });
 
 function MyBidsPage() {
-  const [bids, setBids] = useState<any[]>([]);
+  const [bids, setBids] = useState<Bid[]>([]);
   const [loading, setLoading] = useState(true);
   const { token, loading: authLoading } = useAuth();
 
@@ -60,7 +74,7 @@ function MyBidsPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {bids.map((bid: any) => (
+            {bids.map((bid) => (
               <Link key={bid.bidId} to="/auctions/$id" params={{ id: String(bid.auctionId) }}>
                 <div className="rounded-2xl border border-border bg-card p-6 hover:bg-muted transition-colors">
                   <div className="flex items-center justify-between mb-4">

@@ -1,7 +1,7 @@
 "use client";
 
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Bike, User, MapPin, BookOpen, GraduationCap, LogOut, Gavel, Tag, Bell } from "lucide-react";
+import { Bike, User, MapPin, BookOpen, GraduationCap, LogOut, Gavel, Tag, Bell, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 
@@ -124,7 +124,7 @@ function ProfilePage() {
   );
 }
 
-function InfoCard({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+function InfoCard({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
     <div className="flex items-center gap-3 p-4 rounded-xl bg-muted/50">
       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-background">

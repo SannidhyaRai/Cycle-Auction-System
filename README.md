@@ -70,12 +70,18 @@ The project is split into two apps:
 
 ```text
 Cycle-Auction-System/
-|-- src/
-|-- public/
+|-- src/                 Frontend
+|   |-- routes/          Pages
+|   |-- components/
+|   |-- lib/             API calls, login state, live updates
 |-- backend/
 |   |-- src/
-|   |-- database/
-|   |-- uploads/
+|   |   |-- routes/      Endpoints: read the request, send the response
+|   |   |-- services/    Rules and database queries: bidding, closing, handover
+|   |   |-- middleware/  Login checks, rate limits, uploads, errors
+|   |-- tests/
+|   |-- database/        SQL files
+|   |-- uploads/         Cycle photos
 |-- package.json
 |-- vite.config.ts
 |-- wrangler.jsonc
@@ -183,7 +189,7 @@ They use a separate `cyclehub_test` database, which is deleted and rebuilt on ev
 GRANT ALL ON cyclehub_test.* TO 'your_user'@'localhost';
 ```
 
-Then run `npm test`. GitHub Actions runs the type checks, tests and builds on every push to `main` and every pull request.
+Then run `npm test`. GitHub Actions runs the linter, type checks, tests and builds on every push to `main` and every pull request.
 
 ## Admin Access
 

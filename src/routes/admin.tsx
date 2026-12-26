@@ -2,7 +2,7 @@
 
 import { API_URL } from "@/lib/config";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { readStoredAuth, useAuth } from "@/lib/auth";
 import { formatRupees } from "@/lib/cycles";
@@ -27,7 +27,6 @@ type AdminAuction = {
 
 type Complaint = {
   id: number;
-  createdAt?: string | null;
   description: string;
   status: string;
   adminResponse: string;
@@ -77,7 +76,7 @@ function AdminPage() {
   const { token, loading: authLoading } = useAuth();
   const navigate = useNavigate();
 
-  const fetchAdminData = async () => {
+  const fetchAdminData = useCallback(async () => {
     setLoading(true);
     try {
       const [auctionsRes, complaintsRes] = await Promise.all([
@@ -109,13 +108,13 @@ function AdminPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
     if (authLoading) return;
     if (token) fetchAdminData();
     else navigate({ to: "/login" }); // The saved login was no longer valid
-  }, [token, authLoading]);
+  }, [token, authLoading, fetchAdminData, navigate]);
 
   const endAuction = async (auctionId: number) => {
     if (!token) return;
@@ -272,7 +271,6 @@ function AdminPage() {
                         <h2 className="mt-2 font-heading text-2xl font-bold text-foreground">{complaint.auctionTitle}</h2>
                         <p className="mt-2 text-sm text-muted-foreground">
                           Reporter: {complaint.reporter} ({complaint.reporterEmail})
-                          {complaint.createdAt ? ` | Filed: ${new Date(complaint.createdAt).toLocaleString()}` : ""}
                         </p>
                       </div>
                       <span className="rounded-full bg-background px-3 py-1 text-xs font-bold text-foreground">

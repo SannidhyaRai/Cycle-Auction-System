@@ -46,8 +46,8 @@ async function runSQLFile(connection: mysql.Connection, filePath: string) {
   for (const statement of statements) {
     try {
       await connection.query(statement);
-    } catch (err: any) {
-      const message = String(err?.message || "");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
 
       if (isExpectedExistingChange(statement, message)) {
         console.log(`[INFO] Skipped existing change: ${message}`);

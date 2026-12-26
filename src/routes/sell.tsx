@@ -157,8 +157,8 @@ function SellPage() {
 
       toast.success("Listing published! It's now live for SNU students to bid.");
       navigate({ to: "/auctions" });
-    } catch (err: any) {
-      toast.error(err.message || "Failed to publish listing");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to publish listing");
     } finally {
       setSubmitting(false);
     }

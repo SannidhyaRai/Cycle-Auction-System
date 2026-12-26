@@ -8,7 +8,11 @@ The complete database schema for the Cycle Auction System.
 
 Upgrades older databases: saves the listing title, condition and model year, and allows longer descriptions and notifications. New databases already have these from `schema.sql`.
 
-### Run
+## schema_003_handover.sql
+
+Upgrades older databases: saves when a cycle was handed over to the winner.
+
+## Run
 
 From the `backend/` folder:
 

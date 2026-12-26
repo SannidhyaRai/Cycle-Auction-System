@@ -1,7 +1,7 @@
 import { useState, useEffect, createContext, useContext, ReactNode } from "react";
 import { API_URL } from "./config";
 
-interface User {
+export interface User {
   id: string;
   name: string;
   email: string;
@@ -102,50 +102,4 @@ export function useAuth() {
     throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
-}
-
-export async function registerApi(data: {
-  name: string;
-  email: string;
-  contact: string;
-  password: string;
-  rollNumber: string;
-  branch: string;
-  year: string;
-  hostel?: string;
-}): Promise<{ user: User; token: string }> {
-  const res = await fetch(`${API_URL}/api/register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  const json = await res.json();
-  if (!res.ok) {
-    throw new Error(json.message || "Registration failed");
-  }
-  return { user: json.user, token: json.token };
-}
-
-export async function loginApi(email: string, password: string): Promise<{ user: User; token: string }> {
-  const res = await fetch(`${API_URL}/api/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
-  const json = await res.json();
-  if (!res.ok) {
-    throw new Error(json.message || "Login failed");
-  }
-  return { user: json.user, token: json.token };
-}
-
-export async function profileApi(authToken: string): Promise<User> {
-  const res = await fetch(`${API_URL}/api/profile`, {
-    headers: { Authorization: `Bearer ${authToken}` },
-  });
-  const json = await res.json();
-  if (!res.ok) {
-    throw new Error(json.message || "Failed to fetch profile");
-  }
-  return json.user;
 }

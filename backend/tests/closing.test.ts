@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { closeAuction, closeExpiredAuctions } from "../src/auctionCloser.js";
+import { closeAuction, closeExpiredAuctions } from "../src/services/auctionCloser.js";
 import {
   createAuction, createStudent, getAuctionRow, getNotifications, HOUR, placeBid, query, request, SECOND, setTimeLeft,
   type Student,

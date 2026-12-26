@@ -1,18 +1,33 @@
 "use client";
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bike, Tag, Clock, Users } from "lucide-react";
+import { Bike, Tag, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { API_URL } from "@/lib/config";
 import { useAuth } from "@/lib/auth";
 import { formatRupees } from "@/lib/cycles";
+
+type Listing = {
+  cycleId: number;
+  title: string;
+  year: number | null;
+  condition: string | null;
+  currentBid: number;
+  bidCount: number;
+  hasEnded: boolean;
+  winnerName: string | null;
+  handedOver: boolean;
+  /** Both are null when the cycle was never put up for auction. */
+  auctionId: number | null;
+  endTime: string | null;
+};
 
 export const Route = createFileRoute("/my-listings")({
   component: MyListingsPage,
 });
 
 function MyListingsPage() {
-  const [listings, setListings] = useState<any[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const { token, loading: authLoading } = useAuth();
 
@@ -60,7 +75,7 @@ function MyListingsPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {listings.map((listing: any) => {
+            {listings.map((listing) => {
               const cardContent = (
                 <>
                   <div className="flex items-center justify-between mb-4">
@@ -68,7 +83,7 @@ function MyListingsPage() {
                       <h3 className="font-heading text-lg font-bold">{listing.title}</h3>
                       <p className="text-sm text-muted-foreground">{[listing.year && `${listing.year} model`, listing.condition].filter(Boolean).join(" · ")}</p>
                     </div>
-                    {listing.hasAuction ? (
+                    {listing.auctionId ? (
                       listing.hasEnded ? (
                         <span className="px-3 py-1 rounded-full bg-amber/15 text-amber-foreground text-sm font-medium">
                           Auction Ended
@@ -84,7 +99,7 @@ function MyListingsPage() {
                       </span>
                     )}
                   </div>
-                  {listing.hasAuction ? (
+                  {listing.endTime ? (
                     <div className="grid grid-cols-3 gap-4">
                       <div>
                         <p className="text-xs text-muted-foreground">Current Bid</p>
@@ -107,7 +122,7 @@ function MyListingsPage() {
                       Create Auction
                     </Link>
                   )}
-                  {listing.hasAuction && listing.hasEnded && (
+                  {listing.hasEnded && (
                     <p className="mt-4 text-sm text-muted-foreground">
                       {!listing.winnerName
                         ? "Auction ended without a winner."
@@ -119,7 +134,7 @@ function MyListingsPage() {
                 </>
               );
 
-              return listing.hasAuction && listing.auctionId ? (
+              return listing.auctionId ? (
                 <Link key={listing.cycleId} to="/auctions/$id" params={{ id: String(listing.auctionId) }} className="block rounded-2xl border border-border bg-card p-6 hover:bg-muted transition-colors">
                   {cardContent}
                 </Link>

@@ -50,7 +50,7 @@ jobs:
       - run: npm run build
 
   frontend:
-    name: Frontend (types, build)
+    name: Frontend (lint, types, build)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -60,5 +60,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run lint -- --max-warnings 0 # Covers the backend too
       - run: npm run typecheck
       - run: npm run build

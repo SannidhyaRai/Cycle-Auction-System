@@ -36,6 +36,17 @@ describe("accounts", () => {
     expect((await request("POST", "/api/register", { body })).status).toBe(400);
   });
 
+  it("refuses an email or roll number that is already registered", async () => {
+    const details = newStudent("7004");
+    await request("POST", "/api/register", { body: details });
+
+    const sameEmail = await request("POST", "/api/register", { body: { ...details, rollNumber: "7005" } });
+    expect(sameEmail).toMatchObject({ status: 400, body: { message: "Email already registered" } });
+
+    const sameRollNumber = await request("POST", "/api/register", { body: { ...details, email: "other@snu.edu.in" } });
+    expect(sameRollNumber).toMatchObject({ status: 400, body: { message: "Roll number already registered" } });
+  });
+
   it("does not let anyone register as an admin", async () => {
     const { body } = await request("POST", "/api/register", { body: { ...newStudent("7003"), isAdmin: true, role: "admin" } });
 

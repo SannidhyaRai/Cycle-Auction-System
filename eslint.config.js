@@ -19,7 +19,11 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+      "react-refresh/only-export-components": [
+        "warn",
+        // Hooks and helpers that belong next to their provider.
+        { allowConstantExport: true, allowExportNames: ["useAuth", "readStoredAuth", "useNotifications"] },
+      ],
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
