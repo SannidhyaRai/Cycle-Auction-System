@@ -1,9 +1,7 @@
 import fs from "fs";
 import path from "path";
-import dotenv from "dotenv";
 import mysql from "mysql2/promise";
-
-dotenv.config();
+import { dbConfig } from "../dbConfig.js";
 
 const dbName = process.env.DB_NAME || "mydb";
 
@@ -82,10 +80,7 @@ async function initDb() {
     console.log(`Using database: ${dbName}`);
 
     connection = await mysql.createConnection({
-      host: process.env.DB_HOST || "localhost",
-      port: Number(process.env.DB_PORT || 3306),
-      user: process.env.DB_USER || "root",
-      password: process.env.DB_PASSWORD || "",
+      ...dbConfig,
       multipleStatements: false,
     });
 

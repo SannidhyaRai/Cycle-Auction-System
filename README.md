@@ -1,5 +1,7 @@
 # Cycle Auction System
 
+[![CI](https://github.com/SannidhyaRai/Cycle-Auction-System/actions/workflows/ci.yml/badge.svg)](https://github.com/SannidhyaRai/Cycle-Auction-System/actions/workflows/ci.yml)
+
 A full-stack campus marketplace for cycle auctions built for Shiv Nadar University students.
 
 The app supports user registration and login, auction listings, bidding, seller and bidder dashboards, complaints, admin moderation, winner declaration, and in-app notifications.
@@ -83,9 +85,9 @@ Cycle-Auction-System/
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22.12+
 - npm
-- MySQL
+- MySQL 8
 
 ### Install
 
@@ -148,6 +150,8 @@ npm run dev
 npm run build
 npm run preview
 npm run lint
+npm run typecheck
+npm test
 ```
 
 Backend:
@@ -158,7 +162,28 @@ npm run dev
 npm run build
 npm run start
 npm run db:init
+npm run typecheck
+npm test
+npm run test:watch
 ```
+
+## Tests
+
+The tests start the real API and use a real MySQL database, so they also cover locking and simultaneous requests. They check:
+
+- bidding rules, identical bids at the same moment, and late bids that extend the auction
+- closing auctions: the right winner, exactly once, even while bids are still arriving
+- admin access, forged logins and password guessing
+- who can see contact details after a sale
+- live updates and outbid notifications
+
+They use a separate `cyclehub_test` database, which is deleted and rebuilt on every run, and refuse to run on a database whose name does not end in `_test`. If your MySQL user is not allowed to create databases, run this once as the MySQL root user, with your own user name:
+
+```sql
+GRANT ALL ON cyclehub_test.* TO 'your_user'@'localhost';
+```
+
+Then run `npm test`. GitHub Actions runs the type checks, tests and builds on every push to `main` and every pull request.
 
 ## Admin Access
 

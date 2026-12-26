@@ -4,7 +4,7 @@ import multer from "multer";
 import path from "path";
 import { HttpError } from "./errors.js";
 
-export const UPLOAD_DIR = path.join(process.cwd(), "uploads");
+export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
 export const MAX_PHOTOS = 6;
 
 // Files stay in memory until their contents are checked, so nothing unsafe reaches the disk.

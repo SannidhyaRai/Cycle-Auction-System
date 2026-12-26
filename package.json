@@ -9,6 +9,8 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "npm test --prefix backend",
     "backend:install": "npm install --prefix backend",
     "backend:dev": "npm run dev --prefix backend"
   },

@@ -1,7 +1,5 @@
-import dotenv from "dotenv";
 import mysql from "mysql2/promise";
-
-dotenv.config();
+import { dbConfig } from "./dbConfig.js";
 
 // Ensure critical variables exist before attempting to connect
 if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_NAME) {
@@ -10,10 +8,7 @@ if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_NAME) {
 }
 
 export const pool = mysql.createPool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD || "", 
+  ...dbConfig,
   database: process.env.DB_NAME,
   
   // Auction critical: dates are stored as UTC and read back as Date objects.
