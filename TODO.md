@@ -62,14 +62,14 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 
 ## 7. Presentation
 
-- [ ] **Fix the frontend deployment steps (confirmed).** The README says to deploy `dist/client` to Vercel, but the build targets Cloudflare and that folder has no HTML. Deploy to Cloudflare Workers, or switch the build to Vercel. `npm run preview` fails for the same reason.
-- [ ] Deploy a live demo, with uploads in Cloudinary or similar so images survive restarts.
-- [ ] Add a seed script with sample auctions and a demo student account. Keep any public demo admin read-only.
-- [ ] Put the demo link, screenshots and a short GIF of live bidding at the top of the README.
+- [ ] **Remove the deployment steps from the README (confirmed wrong).** They describe a Vercel setup that cannot work with this build, and the project is meant to run locally.
+- [ ] Add a seed script with sample auctions and accounts, so anyone who clones the project can try it straight away.
+- [ ] Put screenshots and a short GIF of live bidding at the top of the README.
 - [ ] Add a README section on the hard parts: concurrent bids, timezones and closing auctions.
 - [ ] Rename the package from `tanstack_start_ts` and use clear commit messages from now on.
 
 ## Not needed for a portfolio
 
+- A live hosted demo: the project runs locally, and the README shows it in screenshots and a GIF.
 - Real payments. A Razorpay test-mode checkout is plenty if you want one.
 - Microservices, Kubernetes or a mobile app.
