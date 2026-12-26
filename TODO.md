@@ -62,7 +62,7 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 
 ## 7. Presentation
 
-- [ ] **Remove the deployment steps from the README (confirmed wrong).** They describe a Vercel setup that cannot work with this build, and the project is meant to run locally.
+- [x] **Remove the deployment steps from the README (confirmed wrong).** They describe a Vercel setup that cannot work with this build, and the project is meant to run locally.
 - [ ] Add a seed script with sample auctions and accounts, so anyone who clones the project can try it straight away.
 - [ ] Put screenshots and a short GIF of live bidding at the top of the README.
 - [ ] Add a README section on the hard parts: concurrent bids, timezones and closing auctions.

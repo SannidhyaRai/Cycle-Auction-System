@@ -117,7 +117,7 @@ JWT_SECRET=
 PUBLIC_BACKEND_URL=http://localhost:4000
 ```
 
-The backend does not start without a `JWT_SECRET` of at least 32 characters. Generate one with the command below. `FRONTEND_URL` and `TRUST_PROXY` are only needed when deployed (see the Render section).
+The backend does not start without a `JWT_SECRET` of at least 32 characters. Generate one with the command below.
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
@@ -222,118 +222,6 @@ Live payment gateways are not free.
   - [Cashfree pricing help](https://www.cashfree.com/docs/help/account/pricing)
 
 Sandbox/testing integration is free. Real payment collection is not.
-
-## Concrete Deployment Setup For This Repo
-
-For this exact repo, the simplest hosted setup is:
-
-- Frontend: Vercel
-- Backend: Render Web Service
-- Database: Aiven MySQL free tier
-
-References:
-
-- [Vercel Hobby](https://vercel.com/docs/accounts/plans/hobby)
-- [Render free web services](https://render.com/docs/free)
-- [Aiven MySQL free tier](https://aiven.io/docs/products/mysql/concepts/mysql-free-tier)
-
-### Frontend on Vercel
-
-Deploy from the repo root.
-
-Use:
-
-- Build command: `npm run build`
-- Output directory: `dist/client`
-
-Set:
-
-```env
-VITE_API_URL=https://your-backend-service.onrender.com
-```
-
-### Backend on Render
-
-Deploy from `backend/`.
-
-Use:
-
-- Build command:
-
-```bash
-npm install && npm run build
-```
-
-- Start command:
-
-```bash
-npm run start
-```
-
-Set:
-
-```env
-DB_HOST=your_aiven_host
-DB_PORT=your_aiven_port
-DB_NAME=your_db_name
-DB_USER=your_aiven_user
-DB_PASSWORD=your_aiven_password
-PORT=10000
-JWT_SECRET=replace_with_a_long_secret
-PUBLIC_BACKEND_URL=https://your-backend-service.onrender.com
-FRONTEND_URL=https://your-frontend.vercel.app
-TRUST_PROXY=1
-```
-
-- `FRONTEND_URL`: the only site allowed to call the API from a browser. Separate several with commas. Without it, only `localhost` is allowed.
-- `TRUST_PROXY`: Render puts one proxy in front of the app. Without this, all visitors share one rate limit.
-
-### Database on Aiven
-
-Create a free MySQL instance and use its connection details in the backend env vars.
-
-Run migrations against it:
-
-```bash
-cd backend
-npm run db:init
-```
-
-### Important Upload Limitation
-
-This repo currently stores uploaded images on the backend filesystem.
-
-That means on free cloud hosting:
-
-- uploads are fine for demos
-- uploads are not durable across redeploys/restarts
-
-If you want production-safe image storage later, move uploads to Cloudinary, S3, ImageKit, or similar object storage.
-
-## Zero-Cost Demo Path
-
-If you want to spend nothing for now:
-
-- Vercel Hobby for frontend
-- Render free web service for backend
-- Aiven free MySQL
-
-Caveats:
-
-- backend may sleep on free Render
-- uploaded images are not persistent
-- live payments are still paid if you integrate a gateway later
-
-## Deployment Checklist
-
-- [ ] push repo to GitHub
-- [ ] create Aiven MySQL instance
-- [ ] deploy backend to Render
-- [ ] set backend env vars
-- [ ] run `npm run db:init` against hosted DB
-- [ ] deploy frontend to Vercel
-- [ ] set `VITE_API_URL`
-- [ ] promote admin users via SQL (`UPDATE student SET is_admin = 1`)
 
 ## Known Limitations
 
