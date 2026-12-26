@@ -101,8 +101,14 @@ DB_NAME=mydb
 DB_USER=root
 DB_PASSWORD=your_mysql_password
 PORT=4000
-JWT_SECRET=replace_this_with_a_long_secret
+JWT_SECRET=
 PUBLIC_BACKEND_URL=http://localhost:4000
+```
+
+The backend does not start without a `JWT_SECRET` of at least 32 characters. Generate one with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
 ### Database Init
