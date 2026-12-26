@@ -98,7 +98,7 @@ function MyListingsPage() {
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Ends</p>
-                        <p className="font-bold text-sm">{listing.endTime}</p>
+                        <p className="font-bold text-sm">{new Date(listing.endTime).toLocaleString()}</p>
                       </div>
                     </div>
                   ) : (

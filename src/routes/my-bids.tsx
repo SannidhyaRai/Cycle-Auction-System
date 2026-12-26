@@ -100,7 +100,7 @@ function MyBidsPage() {
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Ends</p>
-                      <p className="font-bold text-sm">{bid.endTime}</p>
+                      <p className="font-bold text-sm">{new Date(bid.endTime).toLocaleString()}</p>
                     </div>
                   </div>
                   {bid.hasEnded && (

@@ -1,14 +1,24 @@
-import dotenv from "dotenv";
-import express, { Request, Response } from "express";
+import "./env.js";
+import express, { Response } from "express";
 import cors from "cors";
-import { pool } from "./db.js";
+import { dbReady, pool } from "./db.js";
 import { adminMiddleware, authMiddleware, AuthRequest, generateToken } from "./auth.js";
+import { closeAuction, startAuctionCloser } from "./auctionCloser.js";
+import { asyncHandler, errorHandler, HttpError } from "./errors.js";
+import {
+  bidSchema,
+  complaintSchema,
+  complaintUpdateSchema,
+  idSchema,
+  listingSchema,
+  loginSchema,
+  registerSchema,
+} from "./validation.js";
 import bcrypt from "bcryptjs";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
 
-dotenv.config();
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -38,7 +48,7 @@ const upload = multer({
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Only images are allowed'));
+      cb(new HttpError(400, 'Only images are allowed'));
     }
   }
 });
@@ -170,7 +180,7 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
-app.get("/api/auctions", async (req, res) => {
+app.get("/api/auctions", asyncHandler(async (req, res) => {
   try {
     const [rows] = await pool.query(
       `SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, c.cycle_id AS cycleId,
@@ -212,9 +222,11 @@ app.get("/api/auctions", async (req, res) => {
     console.error(error);
     res.status(500).json({ message: "Unable to fetch auctions" });
   }
-});
+}));
 
-app.get("/api/auctions/:id", async (req, res) => {
+app.get("/api/auctions/:id", asyncHandler(async (req, res) => {
+  const auctionId = idSchema.parse(req.params.id);
+
   try {
     const [rows] = await pool.query(
       `SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, c.cycle_id AS cycleId,
@@ -227,7 +239,7 @@ app.get("/api/auctions/:id", async (req, res) => {
        LEFT JOIN bids b ON b.auction_id = a.auction_id
        WHERE a.auction_id = ?
        GROUP BY a.auction_id`,
-      [req.params.id],
+      [auctionId],
     );
 
     if ((rows as any[]).length === 0) {
@@ -259,7 +271,7 @@ app.get("/api/auctions/:id", async (req, res) => {
        WHERE b.auction_id = ?
        ORDER BY b.bid_time DESC
        LIMIT 5`,
-      [req.params.id],
+      [auctionId],
     );
 
     res.json({ auction, bidders: (bids as any[]).map(bidToResponse) });
@@ -267,17 +279,12 @@ app.get("/api/auctions/:id", async (req, res) => {
     console.error(error);
     res.status(500).json({ message: "Unable to fetch auction details" });
   }
-});
+}));
 
-app.post("/api/auctions/:id/bids", authMiddleware, async (req: AuthRequest, res: Response) => {
+app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   const studentId = req.studentId;
-  const auctionId = Number(req.params.id);
-  const { amount } = req.body;
-  const bidAmount = Number(amount);
-
-  if (!amount || !Number.isInteger(bidAmount)) {
-    return res.status(400).json({ message: "Bid must be a whole INR amount" });
-  }
+  const auctionId = idSchema.parse(req.params.id);
+  const { amount: bidAmount } = bidSchema.parse(req.body);
 
   const connection = await pool.getConnection();
   try {
@@ -333,20 +340,12 @@ app.post("/api/auctions/:id/bids", authMiddleware, async (req: AuthRequest, res:
   } finally {
     connection.release();
   }
-});
+}));
 
-app.post("/api/auctions/:id/complaints", authMiddleware, async (req: AuthRequest, res: Response) => {
+app.post("/api/auctions/:id/complaints", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   const studentId = req.studentId;
-  const auctionId = Number(req.params.id);
-  const description = String(req.body.description || "").trim();
-
-  if (!description) {
-    return res.status(400).json({ message: "Complaint description is required" });
-  }
-
-  if (description.length > 150) {
-    return res.status(400).json({ message: "Complaint must be 150 characters or fewer" });
-  }
+  const auctionId = idSchema.parse(req.params.id);
+  const { description } = complaintSchema.parse(req.body);
 
   try {
     const [auctionRows] = await pool.query(
@@ -385,18 +384,10 @@ app.post("/api/auctions/:id/complaints", authMiddleware, async (req: AuthRequest
     console.error("[COMPLAINTS] Create error:", error);
     res.status(500).json({ message: "Unable to submit complaint" });
   }
-});
+}));
 
-app.post("/api/register", async (req, res) => {
-  const { name, email, contact, password, rollNumber, branch, year, hostel } = req.body;
-
-  if (!name || !email || !contact || !password || !rollNumber || !branch || !year) {
-    return res.status(400).json({ message: "All fields are required" });
-  }
-
-  if (!email.endsWith("@snu.edu.in")) {
-    return res.status(400).json({ message: "Only @snu.edu.in emails are allowed" });
-  }
+app.post("/api/register", asyncHandler(async (req, res) => {
+  const { name, email, contact, password, rollNumber, branch, year, hostel } = registerSchema.parse(req.body);
 
   try {
     const [existing] = await pool.query(
@@ -413,7 +404,7 @@ app.post("/api/register", async (req, res) => {
     await pool.query(
       `INSERT INTO student (student_id, name, email, contact_number, password_hash, branch, year, hostel)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [rollNumber, name, email, contact, hashedPassword, branch, year, hostel || null]
+      [rollNumber, name, email, contact, hashedPassword, branch, year, hostel]
     );
 
     const [userRows] = await pool.query(
@@ -446,18 +437,10 @@ app.post("/api/register", async (req, res) => {
     console.error("[REGISTER] Error:", error);
     res.status(500).json({ message: "Registration failed" });
   }
-});
+}));
 
-app.post("/api/login", async (req, res) => {
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    return res.status(400).json({ message: "Email and password are required" });
-  }
-
-  if (!email.endsWith("@snu.edu.in")) {
-    return res.status(400).json({ message: "Only @snu.edu.in emails are allowed" });
-  }
+app.post("/api/login", asyncHandler(async (req, res) => {
+  const { email, password } = loginSchema.parse(req.body);
 
   try {
     const [rows] = await pool.query(
@@ -503,9 +486,9 @@ app.post("/api/login", async (req, res) => {
     console.error("[LOGIN] Error:", error);
     res.status(500).json({ message: "Login failed" });
   }
-});
+}));
 
-app.post("/api/upload", authMiddleware, upload.single("photo"), async (req: AuthRequest, res: Response) => {
+app.post("/api/upload", authMiddleware, upload.single("photo"), asyncHandler(async (req: AuthRequest, res: Response) => {
   if (!(req as any).file) {
     return res.status(400).json({ message: "No file uploaded" });
   }
@@ -514,18 +497,13 @@ app.post("/api/upload", authMiddleware, upload.single("photo"), async (req: Auth
   const url = `/uploads/${filename}`;
 
   res.json({ success: true, url, filename });
-});
+}));
 
-app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (req: AuthRequest, res: Response) => {
+app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), asyncHandler(async (req: AuthRequest, res: Response) => {
   const studentId = req.studentId;
 
-  const { title, brand, model, year, category, condition, color, wheel, gears, brakes, weight, description, basePrice, duration } = req.body;
-  const normalizedWeight = weight ? parseFloat(String(weight).trim().replace(/\s*kg$/i, "")) : null;
+  const { brand, model, year, category, color, wheel, gears, brakes, weight, description, basePrice, duration } = listingSchema.parse(req.body);
   const photoUrls = (req as any).files ? ((req as any).files as any[]).map(f => `/uploads/${f.filename}`) : [];
-
-  if (!title || !brand || !year || !category || !condition || !basePrice) {
-    return res.status(400).json({ message: "Missing required fields" });
-  }
 
   if (photoUrls.length === 0) {
     return res.status(400).json({ message: "At least one photo required" });
@@ -538,7 +516,7 @@ app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (re
     const [cycleResult] = await connection.query(
       `INSERT INTO cycle (brand, model, category, age, colour, gear_count, brake_type, frame_size, weight, description, owner_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [brand, model || null, category || null, year !== "Older" ? parseInt(year) : null, color || null, gears || null, brakes || null, wheel || null, normalizedWeight, description || null, studentId]
+      [brand, model, category, year, color, gears, brakes, wheel, weight, description, studentId]
     );
 
     const cycleId = (cycleResult as any).insertId;
@@ -551,7 +529,7 @@ app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (re
     }
 
     const now = new Date();
-    const endTime = new Date(now.getTime() + parseInt(duration || "24") * 60 * 60 * 1000);
+    const endTime = new Date(now.getTime() + duration * 60 * 60 * 1000);
 
     const [auctionResult] = await connection.query(
       "INSERT INTO auction (start_time, end_time, current_bid, min_bid, cycle_id) VALUES (?, ?, ?, ?, ?)",
@@ -575,9 +553,9 @@ app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), async (re
   } finally {
     connection.release();
   }
-});
+}));
 
-app.get("/api/profile", authMiddleware, async (req: AuthRequest, res: Response) => {
+app.get("/api/profile", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   const studentId = req.studentId;
 
   try {
@@ -612,9 +590,9 @@ app.get("/api/profile", authMiddleware, async (req: AuthRequest, res: Response) 
     console.error("[PROFILE] Error:", error);
     res.status(500).json({ message: "Failed to fetch profile" });
   }
-});
+}));
 
-app.get("/api/notifications", authMiddleware, async (req: AuthRequest, res: Response) => {
+app.get("/api/notifications", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   try {
     const [rows] = await pool.query(
       `SELECT notification_id, created_at, title, message, type, is_read, auction_id, complaint_id
@@ -632,13 +610,15 @@ app.get("/api/notifications", authMiddleware, async (req: AuthRequest, res: Resp
     console.error("[NOTIFICATIONS] Fetch error:", error);
     res.status(500).json({ message: "Failed to fetch notifications" });
   }
-});
+}));
 
-app.patch("/api/notifications/:id/read", authMiddleware, async (req: AuthRequest, res: Response) => {
+app.patch("/api/notifications/:id/read", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
+  const notificationId = idSchema.parse(req.params.id);
+
   try {
     await pool.query(
       "UPDATE notifications SET is_read = 1 WHERE notification_id = ? AND student_id = ?",
-      [req.params.id, req.studentId],
+      [notificationId, req.studentId],
     );
 
     res.json({ success: true });
@@ -646,9 +626,9 @@ app.patch("/api/notifications/:id/read", authMiddleware, async (req: AuthRequest
     console.error("[NOTIFICATIONS] Read error:", error);
     res.status(500).json({ message: "Failed to mark notification as read" });
   }
-});
+}));
 
-app.patch("/api/notifications/read-all", authMiddleware, async (req: AuthRequest, res: Response) => {
+app.patch("/api/notifications/read-all", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   try {
     await pool.query(
       "UPDATE notifications SET is_read = 1 WHERE student_id = ? AND is_read = 0",
@@ -660,9 +640,9 @@ app.patch("/api/notifications/read-all", authMiddleware, async (req: AuthRequest
     console.error("[NOTIFICATIONS] Read-all error:", error);
     res.status(500).json({ message: "Failed to mark notifications as read" });
   }
-});
+}));
 
-app.get("/api/admin/auctions", authMiddleware, adminMiddleware, async (req: AuthRequest, res: Response) => {
+app.get("/api/admin/auctions", authMiddleware, adminMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   try {
     const [rows] = await pool.query(
       `SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, a.ended_at,
@@ -710,87 +690,20 @@ app.get("/api/admin/auctions", authMiddleware, adminMiddleware, async (req: Auth
     console.error("[ADMIN] Auctions error:", error);
     res.status(500).json({ message: "Failed to fetch admin auctions" });
   }
-});
+}));
 
-app.post("/api/admin/auctions/:id/end", authMiddleware, adminMiddleware, async (req: AuthRequest, res: Response) => {
-  const auctionId = Number(req.params.id);
-  const adminId = req.studentId;
+app.post("/api/admin/auctions/:id/end", authMiddleware, adminMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
+  const auctionId = idSchema.parse(req.params.id);
+  const closed = await closeAuction(auctionId, req.studentId!);
 
-  try {
-    const [rows] = await pool.query(
-      `SELECT a.auction_id, a.end_time, a.ended_at, a.current_bid, a.min_bid,
-              c.owner_id AS sellerId, c.brand, c.model
-       FROM auction a
-       JOIN cycle c ON c.cycle_id = a.cycle_id
-       WHERE a.auction_id = ?`,
-      [auctionId],
-    );
+  res.json({
+    success: true,
+    message: "Auction ended successfully",
+    auction: { id: auctionId, ...closed },
+  });
+}));
 
-    if ((rows as any[]).length === 0) {
-      return res.status(404).json({ message: "Auction not found" });
-    }
-
-    const auction = (rows as any[])[0];
-    if (auction.ended_at || new Date(auction.end_time).getTime() <= Date.now()) {
-      return res.status(400).json({ message: "Auction has already ended" });
-    }
-
-    const endedAt = new Date();
-    const winner = await getHighestBidder(auctionId);
-    const winnerId = winner ? winner.student_id : null;
-
-    await pool.query(
-      "UPDATE auction SET end_time = ?, ended_at = ?, ended_by = ?, winner_id = ? WHERE auction_id = ?",
-      [endedAt, endedAt, adminId, winnerId, auctionId],
-    );
-
-    const auctionTitle = `${auction.brand ?? "Bike"} ${auction.model ?? ""}`.trim();
-
-    await createNotification(
-      auction.sellerId,
-      "Auction ended",
-      winner
-        ? `${auctionTitle} ended at ₹${Number(winner.amount).toLocaleString()}. Winner: ${winner.name}.`
-        : `${auctionTitle} ended with no bids.`,
-      "AUCTION_ENDED_SELLER",
-      auctionId,
-      null,
-    );
-
-    if (winnerId) {
-      await createNotification(
-        winnerId,
-        "You won an auction",
-        `You won ${auctionTitle} with a bid of ₹${Number(winner.amount).toLocaleString()}. Payment flow will be enabled next.`,
-        "AUCTION_WON",
-        auctionId,
-        null,
-      );
-    }
-
-    res.json({
-      success: true,
-      message: "Auction ended successfully",
-      auction: {
-        id: auctionId,
-        endedAt,
-        finalBid: Number(auction.current_bid ?? auction.min_bid ?? 0),
-        winner: winner
-          ? {
-              id: winner.student_id,
-              name: winner.name,
-              amount: Number(winner.amount),
-            }
-          : null,
-      },
-    });
-  } catch (error) {
-    console.error("[ADMIN] End auction error:", error);
-    res.status(500).json({ message: "Failed to end auction" });
-  }
-});
-
-app.get("/api/admin/complaints", authMiddleware, adminMiddleware, async (req: AuthRequest, res: Response) => {
+app.get("/api/admin/complaints", authMiddleware, adminMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   try {
     const [rows] = await pool.query(
       `SELECT cmp.complaint_id, NULL AS createdAt, cmp.description, cmp.status, cmp.admin_response,
@@ -811,18 +724,12 @@ app.get("/api/admin/complaints", authMiddleware, adminMiddleware, async (req: Au
     console.error("[ADMIN] Complaints error:", error);
     res.status(500).json({ message: "Failed to fetch complaints" });
   }
-});
+}));
 
-app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, async (req: AuthRequest, res: Response) => {
-  const complaintId = Number(req.params.id);
+app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
+  const complaintId = idSchema.parse(req.params.id);
   const adminId = req.studentId;
-  const status = String(req.body.status || "").trim().toUpperCase();
-  const adminResponse = String(req.body.adminResponse || "").trim();
-  const validStatuses = ["OPEN", "UNDER_REVIEW", "RESOLVED", "DISMISSED"];
-
-  if (!validStatuses.includes(status)) {
-    return res.status(400).json({ message: "Invalid complaint status" });
-  }
+  const { status, adminResponse } = complaintUpdateSchema.parse(req.body);
 
   if ((status === "RESOLVED" || status === "DISMISSED") && !adminResponse) {
     return res.status(400).json({ message: "Admin response is required when closing a complaint" });
@@ -852,7 +759,7 @@ app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, async (r
       `UPDATE complaints
        SET status = ?, admin_response = ?, resolved_at = ?, resolved_by = ?
        WHERE complaint_id = ?`,
-      [status, adminResponse || null, isClosed ? new Date() : null, isClosed ? adminId : null, complaintId],
+      [status, adminResponse, isClosed ? new Date() : null, isClosed ? adminId : null, complaintId],
     );
 
     const complaint = (complaintRows as any[])[0];
@@ -881,9 +788,9 @@ app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, async (r
     console.error("[ADMIN] Complaint update error:", error);
     res.status(500).json({ message: "Failed to update complaint" });
   }
-});
+}));
 
-app.get("/api/my-bids", authMiddleware, async (req: AuthRequest, res: Response) => {
+app.get("/api/my-bids", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   const studentId = req.studentId;
 
   try {
@@ -902,10 +809,10 @@ app.get("/api/my-bids", authMiddleware, async (req: AuthRequest, res: Response) 
     const bids = (rows as any[]).map(row => ({
       bidId: row.bid_id,
       amount: Number(row.amount),
-      bidTime: new Date(row.bid_time).toLocaleString(),
+      bidTime: row.bid_time,
       auctionId: row.auction_id,
       currentBid: Number(row.current_bid),
-      endTime: new Date(row.end_time).toLocaleString(),
+      endTime: row.end_time,
       cycleTitle: `${row.brand} ${row.model}`.trim(),
       cycleAge: row.age,
       sellerName: row.sellerName,
@@ -919,9 +826,9 @@ app.get("/api/my-bids", authMiddleware, async (req: AuthRequest, res: Response) 
     console.error("[MY-BIDS] Error:", error);
     res.status(500).json({ message: "Failed to fetch bids" });
   }
-});
+}));
 
-app.get("/api/my-listings", authMiddleware, async (req: AuthRequest, res: Response) => {
+app.get("/api/my-listings", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   const studentId = req.studentId;
 
   try {
@@ -958,7 +865,7 @@ app.get("/api/my-listings", authMiddleware, async (req: AuthRequest, res: Respon
         auctionId: row.auction_id || null,
         currentBid: Number(row.current_bid || 0),
         minBid: Number(row.min_bid || 0),
-        endTime: row.end_time ? new Date(row.end_time).toLocaleString() : null,
+        endTime: row.end_time ?? null,
         bidCount: Number(row.bidCount || 0),
         hasAuction: !!row.auction_id,
         hasEnded: !!row.ended_at || (row.end_time ? new Date(row.end_time).getTime() <= Date.now() : false),
@@ -971,8 +878,12 @@ app.get("/api/my-listings", authMiddleware, async (req: AuthRequest, res: Respon
     console.error("[MY-LISTINGS] Error:", error);
     res.status(500).json({ message: "Failed to fetch listings" });
   }
-});
+}));
+
+app.use(errorHandler);
 
 app.listen(port, () => {
   console.log(`Backend API running at http://localhost:${port}`);
 });
+
+dbReady.then(startAuctionCloser);

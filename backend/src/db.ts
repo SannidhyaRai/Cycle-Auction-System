@@ -13,12 +13,12 @@ export const pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD || "", // Assuming empty is allowed for local dev
+  password: process.env.DB_PASSWORD || "", 
   database: process.env.DB_NAME,
   
-  // Auction Critical: Standardize Timezones
+  // Auction critical: dates are stored as UTC and read back as Date objects.
+  // Do not enable dateStrings: it drops the timezone, so auctions end at the wrong time.
   timezone: 'Z',
-  dateStrings: true,
 
   // Pooling Limits
   waitForConnections: true,
@@ -26,13 +26,37 @@ export const pool = mysql.createPool({
   queueLimit: 0,
 });
 
-// Immediate Health Check on Startup
-pool.getConnection()
-  .then(connection => {
-    console.log("✅ Successfully connected to the MySQL database.");
-    connection.release();
-  })
-  .catch(error => {
-    console.error("❌ Failed to connect to the MySQL database:", error.message);
-    process.exit(1);
+// CURRENT_TIMESTAMP columns (such as bid_time) follow the session timezone, so make it UTC too.
+pool.on("connection", (connection: any) => {
+  connection.query("SET time_zone = '+00:00'", (error: Error | null) => {
+    if (error) {
+      console.error("Could not set the MySQL session timezone to UTC:", error.message);
+      connection.destroy();
+    }
   });
+});
+
+// Resilient Health Check with Retry Mechanism
+const connectWithRetry = async (retries = 5, delay = 3000) => {
+  while (retries > 0) {
+    try {
+      const connection = await pool.getConnection();
+      console.log("✅ Successfully connected to the MySQL database.");
+      connection.release();
+      return; // Exit the loop on success
+    } catch (error: any) {
+      retries -= 1;
+      console.warn(`⏳ Database not ready. Retrying in ${delay / 1000}s... (${retries} attempts left). Error: ${error.message}`);
+      
+      if (retries === 0) {
+        console.error("❌ FATAL ERROR: Could not connect to MySQL after multiple attempts.");
+        process.exit(1);
+      }
+      
+      // Wait for the specified delay before looping again
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+};
+
+export const dbReady = connectWithRetry();

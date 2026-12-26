@@ -1,9 +1,10 @@
 "use client";
 
 import { API_URL } from "@/lib/config";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
 
 type AdminAuction = {
   id: number;
@@ -38,6 +39,26 @@ type Complaint = {
 };
 
 export const Route = createFileRoute("/admin")({
+  // The login lives in localStorage, which only exists in the browser. Rendering this
+  // page on the server would always redirect to /login on refresh.
+  ssr: false,
+  beforeLoad: () => {
+    // useAuth is a hook, so it cannot be used here. This check only decides what to
+    // show: the backend checks admin access on every request.
+    let user: { isAdmin?: boolean } | null = null;
+    try {
+      user = JSON.parse(localStorage.getItem("cyclehub_user") ?? "null");
+    } catch {
+      // Unreadable data counts as logged out.
+    }
+
+    if (!user || !localStorage.getItem("cyclehub_token")) {
+      throw redirect({ to: "/login" });
+    }
+    if (!user.isAdmin) {
+      throw redirect({ to: "/" });
+    }
+  },
   component: AdminPage,
   head: () => ({
     meta: [
@@ -50,32 +71,17 @@ export const Route = createFileRoute("/admin")({
 function AdminPage() {
   const [tab, setTab] = useState<"auctions" | "complaints">("auctions");
   const [loading, setLoading] = useState(true);
-  const [authorized, setAuthorized] = useState(false);
   const [auctions, setAuctions] = useState<AdminAuction[]>([]);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [actingAuctionId, setActingAuctionId] = useState<number | null>(null);
   const [actingComplaintId, setActingComplaintId] = useState<number | null>(null);
   const [responseDrafts, setResponseDrafts] = useState<Record<number, string>>({});
 
-  const token = typeof window !== "undefined" ? localStorage.getItem("cyclehub_token") : null;
-  const storedUser = typeof window !== "undefined" ? localStorage.getItem("cyclehub_user") : null;
-  const user = useMemo(() => {
-    if (!storedUser) return null;
-    try {
-      return JSON.parse(storedUser);
-    } catch {
-      return null;
-    }
-  }, [storedUser]);
+  // Utilize our global AuthProvider
+  const { token, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
 
   const fetchAdminData = async () => {
-    if (!token || !user?.isAdmin) {
-      setAuthorized(false);
-      setLoading(false);
-      return;
-    }
-
-    setAuthorized(true);
     setLoading(true);
     try {
       const [auctionsRes, complaintsRes] = await Promise.all([
@@ -110,8 +116,10 @@ function AdminPage() {
   };
 
   useEffect(() => {
-    fetchAdminData();
-  }, []);
+    if (authLoading) return;
+    if (token) fetchAdminData();
+    else navigate({ to: "/login" }); // The saved login was no longer valid
+  }, [token, authLoading]);
 
   const endAuction = async (auctionId: number) => {
     if (!token) return;
@@ -172,19 +180,6 @@ function AdminPage() {
       <div className="min-h-screen bg-background px-6 py-24">
         <div className="mx-auto max-w-7xl rounded-3xl border border-border bg-card p-8 text-center text-foreground">
           Loading admin panel...
-        </div>
-      </div>
-    );
-  }
-
-  if (!authorized) {
-    return (
-      <div className="min-h-screen bg-background px-6 py-24">
-        <div className="mx-auto max-w-3xl rounded-3xl border border-border bg-card p-8 text-center">
-          <h1 className="font-heading text-3xl font-bold text-foreground">Admin access only</h1>
-          <p className="mt-3 text-muted-foreground">
-            Sign in with an admin-approved account to manage complaints and end auctions.
-          </p>
         </div>
       </div>
     );
