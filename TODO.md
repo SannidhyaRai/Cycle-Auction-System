@@ -13,17 +13,17 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 
 ## 2. Core bugs: a visitor trying the demo would notice
 
-- [ ] Save the listing title and condition. Both are collected in the form and then thrown away, so the condition filter does not work.
-- [ ] Store the cycle's year as a year, not as `age` (My Listings shows "2021 years old").
-- [ ] Return prices as numbers so they show as `₹6,300`, not `₹6300.00`.
-- [ ] Stop sellers bidding on their own cycles.
+- [x] Save the listing title and condition. Both are collected in the form and then thrown away, so the condition filter does not work.
+- [x] Store the cycle's year as a year, not as `age` (My Listings shows "2021 years old").
+- [x] Return prices as numbers so they show as `₹6,300`, not `₹6300.00`.
+- [x] Stop sellers bidding on their own cycles.
 - [x] Lock the auction row while ending it, so a late bid cannot slip in.
-- [ ] Switch the auction page to "ended" when the countdown reaches zero, without a refresh.
-- [ ] Validate price, duration and description length in the form (the API now does).
-- [ ] Allow longer descriptions (the database limit is 150 characters).
-- [ ] Shorten or widen complaint notifications: a long admin reply can exceed the 255-character column.
-- [ ] Use `AuthProvider` everywhere. The navbar, profile and other pages still read `localStorage` directly.
-- [ ] Only log users out on a 401, not on any network error.
+- [x] Switch the auction page to "ended" when the countdown reaches zero, without a refresh.
+- [x] Validate price, duration and description length in the form (the API now does).
+- [x] Allow longer descriptions (the database limit is 150 characters).
+- [x] Shorten or widen complaint notifications: a long admin reply can exceed the 255-character column.
+- [x] Use `AuthProvider` everywhere. The navbar, profile and other pages still read `localStorage` directly.
+- [x] Only log users out on a 401, not on any network error.
 
 ## 3. Security basics
 

@@ -38,6 +38,15 @@ export function authMiddleware(req: AuthRequest, res: Response, next: NextFuncti
   next();
 }
 
+/** For public routes that show a little more to logged-in users. */
+export function optionalAuthMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  const decoded = authHeader?.startsWith("Bearer ") ? verifyToken(authHeader.substring(7)) : null;
+
+  req.studentId = decoded?.studentId;
+  next();
+}
+
 export function adminMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
   if (req.userRole !== "admin") {
     return res.status(403).json({ message: "Admin access required" });

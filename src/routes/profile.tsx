@@ -3,33 +3,18 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bike, User, MapPin, BookOpen, GraduationCap, LogOut, Gavel, Tag, Bell } from "lucide-react";
 import { toast } from "sonner";
-import { useEffect, useState } from "react";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/profile")({
   component: ProfilePage,
 });
 
-const TOKEN_KEY = "cyclehub_token";
-const USER_KEY = "cyclehub_user";
-
 function ProfilePage() {
   const navigate = useNavigate();
-  const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const storedToken = localStorage.getItem(TOKEN_KEY);
-    const storedUser = localStorage.getItem(USER_KEY);
-    
-    if (storedToken && storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
-    setLoading(false);
-  }, []);
+  const { user, loading, logout } = useAuth();
 
   const handleLogout = () => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    logout();
     toast.success("Logged out!");
     navigate({ to: "/login" });
   };

@@ -118,7 +118,7 @@ cd backend
 npm run db:init
 ```
 
-This runs `backend/database/schema.sql` to create all tables.
+This runs the SQL files in `backend/database/` to create or upgrade all tables. It keeps existing data and is safe to run again, so run it after pulling changes that touch that folder.
 
 ### Run Locally
 

@@ -4,19 +4,20 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bike, Gavel, Tag, Clock, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { API_URL } from "@/lib/config";
+import { useAuth } from "@/lib/auth";
+import { formatRupees } from "@/lib/cycles";
 
 export const Route = createFileRoute("/my-bids")({
   component: MyBidsPage,
 });
 
-const TOKEN_KEY = "cyclehub_token";
-
 function MyBidsPage() {
   const [bids, setBids] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const { token, loading: authLoading } = useAuth();
 
   useEffect(() => {
-    const token = localStorage.getItem(TOKEN_KEY);
+    if (authLoading) return;
     if (!token) {
       setLoading(false);
       return;
@@ -31,7 +32,7 @@ function MyBidsPage() {
       })
       .catch(err => console.error("Failed to fetch bids:", err))
       .finally(() => setLoading(false));
-  }, []);
+  }, [token, authLoading]);
 
   if (loading) {
     return (
@@ -92,11 +93,11 @@ function MyBidsPage() {
                   <div className="grid grid-cols-3 gap-4">
                     <div>
                       <p className="text-xs text-muted-foreground">Your Bid</p>
-                      <p className="font-bold text-lg">₹{bid.amount.toLocaleString()}</p>
+                      <p className="font-bold text-lg">{formatRupees(bid.amount)}</p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Current Bid</p>
-                      <p className="font-bold text-lg">₹{bid.currentBid.toLocaleString()}</p>
+                      <p className="font-bold text-lg">{formatRupees(bid.currentBid)}</p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Ends</p>

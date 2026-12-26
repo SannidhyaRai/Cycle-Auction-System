@@ -4,7 +4,8 @@ import { API_URL } from "@/lib/config";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useAuth } from "@/lib/auth";
+import { readStoredAuth, useAuth } from "@/lib/auth";
+import { formatRupees } from "@/lib/cycles";
 
 type AdminAuction = {
   id: number;
@@ -45,17 +46,12 @@ export const Route = createFileRoute("/admin")({
   beforeLoad: () => {
     // useAuth is a hook, so it cannot be used here. This check only decides what to
     // show: the backend checks admin access on every request.
-    let user: { isAdmin?: boolean } | null = null;
-    try {
-      user = JSON.parse(localStorage.getItem("cyclehub_user") ?? "null");
-    } catch {
-      // Unreadable data counts as logged out.
-    }
+    const stored = readStoredAuth();
 
-    if (!user || !localStorage.getItem("cyclehub_token")) {
+    if (!stored) {
       throw redirect({ to: "/login" });
     }
-    if (!user.isAdmin) {
+    if (!stored.user.isAdmin) {
       throw redirect({ to: "/" });
     }
   },
@@ -231,12 +227,12 @@ function AdminPage() {
                       </p>
                     </div>
                     <div className="rounded-2xl bg-background px-4 py-3 text-sm text-muted-foreground">
-                      <p>Current bid: <span className="font-semibold text-foreground">₹{auction.currentBid.toLocaleString()}</span></p>
+                      <p>Current bid: <span className="font-semibold text-foreground">{formatRupees(auction.currentBid)}</span></p>
                       <p className="mt-1">Bids: {auction.bids} | Complaints: {auction.complaintCount}</p>
                       <p className="mt-1">
                         Winner preview:{" "}
                         <span className="font-semibold text-foreground">
-                          {auction.highestBidder ? `${auction.highestBidder.name} (₹${auction.highestBidder.amount.toLocaleString()})` : "No bids yet"}
+                          {auction.highestBidder ? `${auction.highestBidder.name} (${formatRupees(auction.highestBidder.amount)})` : "No bids yet"}
                         </span>
                       </p>
                     </div>

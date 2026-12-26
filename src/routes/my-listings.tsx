@@ -4,19 +4,20 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bike, Tag, Clock, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { API_URL } from "@/lib/config";
+import { useAuth } from "@/lib/auth";
+import { formatRupees } from "@/lib/cycles";
 
 export const Route = createFileRoute("/my-listings")({
   component: MyListingsPage,
 });
 
-const TOKEN_KEY = "cyclehub_token";
-
 function MyListingsPage() {
   const [listings, setListings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const { token, loading: authLoading } = useAuth();
 
   useEffect(() => {
-    const token = localStorage.getItem(TOKEN_KEY);
+    if (authLoading) return;
     if (!token) {
       setLoading(false);
       return;
@@ -31,7 +32,7 @@ function MyListingsPage() {
       })
       .catch(err => console.error("Failed to fetch listings:", err))
       .finally(() => setLoading(false));
-  }, []);
+  }, [token, authLoading]);
 
   if (loading) {
     return (
@@ -64,8 +65,8 @@ function MyListingsPage() {
                 <>
                   <div className="flex items-center justify-between mb-4">
                     <div>
-                      <h3 className="font-heading text-lg font-bold">{listing.brand} {listing.model}</h3>
-                      <p className="text-sm text-muted-foreground">{listing.age} years old</p>
+                      <h3 className="font-heading text-lg font-bold">{listing.title}</h3>
+                      <p className="text-sm text-muted-foreground">{[listing.year && `${listing.year} model`, listing.condition].filter(Boolean).join(" · ")}</p>
                     </div>
                     {listing.hasAuction ? (
                       listing.hasEnded ? (
@@ -87,7 +88,7 @@ function MyListingsPage() {
                     <div className="grid grid-cols-3 gap-4">
                       <div>
                         <p className="text-xs text-muted-foreground">Current Bid</p>
-                        <p className="font-bold text-lg">₹{listing.currentBid.toLocaleString()}</p>
+                        <p className="font-bold text-lg">{formatRupees(listing.currentBid)}</p>
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Bids Received</p>

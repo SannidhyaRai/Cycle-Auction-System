@@ -79,7 +79,7 @@ export const listingSchema = z.object({
     .min(1900, "Enter a valid year")
     .refine((year) => year <= new Date().getFullYear() + 1, { message: "Enter a valid year" }),
   category: requiredText("Category", 45),
-  condition: requiredText("Condition", 45),
+  condition: z.enum(["New", "Like New", "Good", "Fair"], { error: "Select a condition" }),
   color: optionalText("Color", 45),
   wheel: optionalText("Wheel size", 45),
   gears: optionalText("Gears", 45),
@@ -90,9 +90,14 @@ export const listingSchema = z.object({
     .regex(/^(\d{1,3}(\.\d+)?(\s*kg)?)?$/i, "Weight must be a number in kg")
     .nullish()
     .transform((value) => (value ? parseFloat(value) : null)),
-  description: optionalText("Description", 150),
+  // Forms send line breaks as two characters (CRLF), so count them the way the user sees them.
+  description: z.preprocess(
+    (value) => (typeof value === "string" ? value.replace(/\r\n/g, "\n") : value),
+    optionalText("Description", 1000),
+  ),
   basePrice: z.coerce
     .number({ error: "Enter a valid starting bid" })
+    .int("Starting bid must be a whole INR amount")
     .positive("Starting bid must be more than ₹0")
     .max(MAX_AMOUNT, `Starting bid cannot exceed ₹${MAX_AMOUNT.toLocaleString("en-IN")}`),
   duration: z.coerce

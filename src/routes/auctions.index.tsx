@@ -2,6 +2,7 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { API_URL } from "@/lib/config";
+import { CATEGORIES, CONDITIONS, formatRupees } from "@/lib/cycles";
 import cycle1 from "@/assets/cycle-1.jpg";
 import { Plus, Eye, Gavel } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -18,17 +19,17 @@ export const Route = createFileRoute("/auctions/")({
   }),
 });
 
-const categories = ["All", "Road", "Mountain", "Hybrid", "City", "Electric", "Vintage"];
-const conditions = ["All", "New", "Like New", "Good", "Fair"];
+const categories = ["All", ...CATEGORIES];
+const conditions = ["All", ...CONDITIONS];
 
 type AuctionSummary = {
   id: number;
   cycleId: number;
   title: string;
   brand: string;
-  year: number;
+  year: number | null;
   category: string;
-  condition: string;
+  condition: string | null;
   seller: string;
   currentBid: number;
   baseBid: number;
@@ -200,13 +201,13 @@ function AuctionsPage() {
                     />
 
                     <div className="absolute left-3 top-3 flex gap-2">
-                      <span className={`rounded-md px-2.5 py-1 text-xs font-bold ${
+                      {a.condition && <span className={`rounded-md px-2.5 py-1 text-xs font-bold ${
                         a.condition === "New"
                           ? "bg-primary text-primary-foreground"
                           : "bg-card/90 text-foreground"
                       }`}>
                         {a.condition}
-                      </span>
+                      </span>}
 
                       {a.endingSoon && (
                         <span className="rounded-md bg-amber px-2.5 py-1 text-xs font-bold text-amber-foreground">
@@ -226,7 +227,7 @@ function AuctionsPage() {
                     </p>
 
                     <p className="text-xs text-muted-foreground">
-                      {a.brand} · {a.year} · Listed by {a.seller}
+                      {[a.brand, a.year, `Listed by ${a.seller}`].filter(Boolean).join(" · ")}
                     </p>
 
                     <h3 className="font-heading text-base font-bold text-card-foreground leading-snug group-hover:underline">
@@ -237,7 +238,7 @@ function AuctionsPage() {
                       <div>
                         <p className="text-xs text-muted-foreground">Current Bid</p>
                         <p className="font-heading text-xl font-bold text-amber">
-                          ₹{a.currentBid.toLocaleString()}
+                          {formatRupees(a.currentBid)}
                         </p>
                         <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
                           <Gavel className="h-3 w-3" /> {a.bids} bids

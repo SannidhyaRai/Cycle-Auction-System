@@ -1,39 +1,23 @@
 "use client";
 
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Bike, Menu, X, User, Gavel, Tag, LogOut, Shield, Bell } from "lucide-react";
-import { useState, useEffect } from "react";
-
-const TOKEN_KEY = "cyclehub_token";
-const USER_KEY = "cyclehub_user";
+import { useState } from "react";
+import { useAuth } from "@/lib/auth";
 
 export function Navbar() {
   const navigate = useNavigate();
-  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const [user, setUser] = useState<any>(null);
-  const isAuthenticated = !!user;
-
-  useEffect(() => {
-    setMounted(true);
-    const storedToken = localStorage.getItem(TOKEN_KEY);
-    const storedUser = localStorage.getItem(USER_KEY);
-    if (storedToken && storedUser) {
-      setUser(JSON.parse(storedUser));
-    } else {
-      setUser(null);
-    }
-  }, [location.href]);
+  const { user, isAuthenticated, loading, logout } = useAuth();
 
   const handleLogout = () => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    logout();
+    setShowDropdown(false);
     navigate({ to: "/" });
   };
 
-  if (!mounted) {
+  if (loading) {
     return (
       <header className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-b border-border h-16">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">

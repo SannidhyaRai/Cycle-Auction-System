@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
+import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
+import { CATEGORIES, CONDITIONS, DURATIONS, formatRupees, LIMITS } from "@/lib/cycles";
 import { Bike, Check, ArrowRight, MapPin, ArrowLeft, ImagePlus, X } from "lucide-react";
 import { useState, useRef } from "react";
 import { toast } from "sonner";
@@ -22,6 +24,7 @@ const MAX_PHOTOS = 6;
 
 function SellPage() {
   const navigate = useNavigate();
+  const { token } = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState(0);
   const [photos, setPhotos] = useState<{ url: string; name: string }[]>([]);
@@ -69,25 +72,52 @@ function SellPage() {
   const fee = Math.round(base * 0.05);
   const payout = base - fee;
 
+  /** Returns what is wrong with a step, or null if it is complete. */
+  const findProblem = (index: number): string | null => {
+    if (index === 0) {
+      if (!form.title.trim() || !form.brand.trim() || !form.year || !form.category || !form.condition) {
+        return "Please complete all fields marked *";
+      }
+      const year = Number(form.year);
+      if (!Number.isInteger(year) || year < LIMITS.minYear || year > new Date().getFullYear() + 1) {
+        return "Enter a valid year";
+      }
+      if (form.weight.trim() && !/^\d{1,3}(\.\d+)?(\s*kg)?$/i.test(form.weight.trim())) {
+        return "Weight must be a number in kg";
+      }
+    }
+    if (index === 1) {
+      if (photos.length === 0) return "Add at least one photo";
+      if (!form.description.trim()) return "Please add a description";
+      if (form.description.length > LIMITS.description) {
+        return `Description must be ${LIMITS.description} characters or fewer`;
+      }
+    }
+    if (index === 2) {
+      if (!Number.isInteger(base) || base <= 0) return "Enter a starting bid in whole rupees";
+      if (base > LIMITS.price) return `Starting bid cannot exceed ${formatRupees(LIMITS.price)}`;
+      if (!DURATIONS.includes(form.duration)) return "Choose an auction duration";
+    }
+    return null;
+  };
+
+  const handleContinue = () => {
+    const problem = findProblem(step);
+    if (problem) toast.error(problem);
+    else setStep((s) => s + 1);
+  };
+
   const handlePublish = async () => {
-    if (!form.title || !form.brand || !form.year || !form.category || !form.condition) {
-      toast.error("Please complete cycle details");
-      setStep(0);
-      return;
+    for (let i = 0; i < steps.length - 1; i++) {
+      const problem = findProblem(i);
+      if (problem) {
+        toast.error(problem);
+        setStep(i);
+        return;
+      }
     }
-    if (photos.length === 0) {
-      toast.error("Add at least one photo");
-      setStep(1);
-      return;
-    }
-    if (!form.description) {
-      toast.error("Please add a description");
-      setStep(1);
-      return;
-    }
-    if (!form.basePrice || base <= 0) {
-      toast.error("Set a starting bid");
-      setStep(2);
+    if (!token) {
+      toast.error("Please log in to publish your listing");
       return;
     }
     setSubmitting(true);
@@ -116,7 +146,6 @@ function SellPage() {
         formData.append("photos", file);
       }
 
-      const token = localStorage.getItem("cyclehub_token");
       const res = await fetch(`${API_URL}/api/list-cycle`, {
         method: "POST",
         headers: { "Authorization": `Bearer ${token}` },
@@ -179,12 +208,12 @@ function SellPage() {
               {step === 0 && (
                 <>
                   <Field label="Listing Title*" hint="A clear title gets more bids">
-                    <input value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Trek FX3 Disc — 2023 Model" className={inputCls} />
+                    <input value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Trek FX3 Disc — 2023 Model" maxLength={LIMITS.title} className={inputCls} />
                   </Field>
                   <div className="grid gap-5 md:grid-cols-2">
                     <Field label="Brand*">
                       {customBrand ? (
-                        <input value={form.brand} onChange={(e) => update("brand", e.target.value)} placeholder="Type brand name" autoFocus className={inputCls} />
+                        <input value={form.brand} onChange={(e) => update("brand", e.target.value)} placeholder="Type brand name" maxLength={LIMITS.shortText} autoFocus className={inputCls} />
                       ) : (
                         <select value={form.brand} onChange={(e) => { const v = e.target.value; if (v === "Other") { setCustomBrand(true); update("brand", ""); } else { update("brand", v); } }} className={inputCls}>
                           <option value="">Select brand</option>
@@ -192,7 +221,7 @@ function SellPage() {
                         </select>
                       )}
                     </Field>
-                    <Field label="Model"><input value={form.model} onChange={(e) => update("model", e.target.value)} className={inputCls} /></Field>
+                    <Field label="Model"><input value={form.model} onChange={(e) => update("model", e.target.value)} maxLength={LIMITS.shortText} className={inputCls} /></Field>
                     <Field label="Year*">
                       {customYear ? (
                         <input
@@ -214,27 +243,27 @@ function SellPage() {
                     <Field label="Category*">
                       <select value={form.category} onChange={(e) => update("category", e.target.value)} className={inputCls}>
                         <option value="">Select category</option>
-                        {["Road","Mountain","Hybrid","City","Electric","Vintage"].map(c=>(<option key={c}>{c}</option>))}
+                        {CATEGORIES.map(c=>(<option key={c}>{c}</option>))}
                       </select>
                     </Field>
                   </div>
                   <Field label="Condition*">
                     <div className="grid gap-2 md:grid-cols-4">
-                      {["New","Used - Like New","Used - Good","Used - Fair"].map((c) => (
+                      {CONDITIONS.map((c) => (
                         <button key={c} type="button" onClick={() => update("condition", c)} className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${form.condition === c ? "border-primary bg-primary/5 text-primary" : "border-border text-muted-foreground hover:border-foreground"}`}>{c}</button>
                       ))}
                     </div>
                   </Field>
                   <div className="grid gap-5 md:grid-cols-2">
-                    <Field label="Color"><input value={form.color} onChange={(e) => update("color", e.target.value)} className={inputCls} /></Field>
+                    <Field label="Color"><input value={form.color} onChange={(e) => update("color", e.target.value)} maxLength={LIMITS.shortText} className={inputCls} /></Field>
                     <Field label="Wheel Size">
                       <select value={form.wheel} onChange={(e) => update("wheel", e.target.value)} className={inputCls}>
                         <option value="">Select size</option>
                         {["700c","29\"","27.5\"","26\"","24\"","20\""].map(w=>(<option key={w}>{w}</option>))}
                       </select>
                     </Field>
-                    <Field label="Gears"><input value={form.gears} onChange={(e) => update("gears", e.target.value)} className={inputCls} /></Field>
-                    <Field label="Brakes"><input value={form.brakes} onChange={(e) => update("brakes", e.target.value)} className={inputCls} /></Field>
+                    <Field label="Gears"><input value={form.gears} onChange={(e) => update("gears", e.target.value)} maxLength={LIMITS.shortText} className={inputCls} /></Field>
+                    <Field label="Brakes"><input value={form.brakes} onChange={(e) => update("brakes", e.target.value)} maxLength={LIMITS.shortText} className={inputCls} /></Field>
                     <Field label="Weight (kg)"><input value={form.weight} onChange={(e) => update("weight", e.target.value)} className={inputCls} /></Field>
                   </div>
                 </>
@@ -282,7 +311,8 @@ function SellPage() {
                     )}
                   </Field>
                   <Field label="Description*" hint="Tell buyers about condition, why you're selling, included accessories">
-                    <textarea value={form.description} onChange={(e) => update("description", e.target.value)} rows={6} className={`${inputCls} resize-none`} />
+                    <textarea value={form.description} onChange={(e) => update("description", e.target.value)} rows={6} maxLength={LIMITS.description} className={`${inputCls} resize-none`} />
+                    <p className="mt-1 text-right text-xs text-muted-foreground">{form.description.length}/{LIMITS.description}</p>
                   </Field>
                 </>
               )}
@@ -290,23 +320,23 @@ function SellPage() {
               {step === 2 && (
                 <>
                   <Field label="Starting Bid (₹)*" hint="Lower starts attract more bidders">
-                    <input value={form.basePrice} onChange={(e) => update("basePrice", e.target.value)} type="number" placeholder="3000" className={inputCls} />
+                    <input value={form.basePrice} onChange={(e) => update("basePrice", e.target.value)} type="number" min={1} max={LIMITS.price} step={1} placeholder="3000" className={inputCls} />
                   </Field>
 
                   <div className="rounded-xl border border-border bg-surface p-5">
                     <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">Payout estimate</h3>
                     <p className="mt-1 text-xs text-muted-foreground">If your cycle sells at the starting bid, here's what you receive.</p>
                     <div className="mt-4 space-y-2 text-sm">
-                      <div className="flex justify-between"><span className="text-muted-foreground">Sale price</span><span className="font-semibold text-foreground">₹{base.toLocaleString()}</span></div>
-                      <div className="flex justify-between"><span className="text-muted-foreground">Platform fee (5%)</span><span className="font-semibold text-destructive">− ₹{fee.toLocaleString()}</span></div>
-                      <div className="flex justify-between border-t border-border pt-2"><span className="font-semibold text-foreground">You receive</span><span className="font-heading text-lg font-bold text-primary">₹{payout.toLocaleString()}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Sale price</span><span className="font-semibold text-foreground">{formatRupees(base)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Platform fee (5%)</span><span className="font-semibold text-destructive">− {formatRupees(fee)}</span></div>
+                      <div className="flex justify-between border-t border-border pt-2"><span className="font-semibold text-foreground">You receive</span><span className="font-heading text-lg font-bold text-primary">{formatRupees(payout)}</span></div>
                     </div>
                     <p className="mt-3 text-xs text-muted-foreground">Final payout is calculated on the winning bid amount.</p>
                   </div>
 
                   <Field label="Auction Duration*">
                     <div className="grid gap-2 md:grid-cols-4">
-                      {["12","24","48","72"].map((d) => (
+                      {DURATIONS.map((d) => (
                         <button key={d} type="button" onClick={() => update("duration", d)} className={`rounded-lg border px-3 py-3 text-sm font-medium transition ${form.duration === d ? "border-primary bg-primary/5 text-primary" : "border-border text-muted-foreground hover:border-foreground"}`}>{d} hours</button>
                       ))}
                     </div>
@@ -332,9 +362,9 @@ function SellPage() {
                     <Row label="Year / Category" v={`${form.year || "—"} · ${form.category || "—"}`} />
                     <Row label="Condition" v={form.condition || "—"} />
                     <Row label="Photos" v={`${photos.length} uploaded`} />
-                    <Row label="Starting Bid" v={form.basePrice ? `₹${base.toLocaleString()}` : "—"} />
-                    <Row label="Platform fee (5%)" v={`− ₹${fee.toLocaleString()}`} />
-                    <Row label="You receive (at start price)" v={`₹${payout.toLocaleString()}`} />
+                    <Row label="Starting Bid" v={form.basePrice ? formatRupees(base) : "—"} />
+                    <Row label="Platform fee (5%)" v={`− ${formatRupees(fee)}`} />
+                    <Row label="You receive (at start price)" v={formatRupees(payout)} />
                     <Row label="Duration" v={`${form.duration} hours`} />
                     <p className="pt-2 text-xs text-muted-foreground">By listing you agree to CycleHub SNU's terms. A 5% platform fee is deducted from the final sale price; you receive the rest.</p>
                   </div>
@@ -352,7 +382,7 @@ function SellPage() {
                 Back
               </button>
               {step < steps.length - 1 ? (
-                <button type="button" onClick={() => setStep((s) => s + 1)} className="rounded-lg bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition">
+                <button type="button" onClick={handleContinue} className="rounded-lg bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground hover:bg-teal-dark transition">
                   Continue
                 </button>
               ) : (

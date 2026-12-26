@@ -29,7 +29,10 @@ function splitStatements(sql: string) {
     .filter((statement) => !/^USE\b/i.test(statement));
 }
 
-function isExpectedExistingChange(message: string) {
+function isExpectedExistingChange(statement: string, message: string) {
+  // The old column is gone once a rename has been applied.
+  if (/RENAME COLUMN/i.test(statement) && message.startsWith("Unknown column")) return true;
+
   return (
     message.includes("Duplicate column name")
     || message.includes("Duplicate key name")
@@ -48,7 +51,7 @@ async function runSQLFile(connection: mysql.Connection, filePath: string) {
     } catch (err: any) {
       const message = String(err?.message || "");
 
-      if (isExpectedExistingChange(message)) {
+      if (isExpectedExistingChange(statement, message)) {
         console.log(`[INFO] Skipped existing change: ${message}`);
       } else {
         console.warn(`[WARNING] Query failed: ${message}`);

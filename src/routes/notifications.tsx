@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bell, CheckCheck } from "lucide-react";
@@ -21,14 +22,12 @@ export const Route = createFileRoute("/notifications")({
   component: NotificationsPage,
 });
 
-const TOKEN_KEY = "cyclehub_token";
-
 function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const { token, loading: authLoading } = useAuth();
 
   const fetchNotifications = async () => {
-    const token = localStorage.getItem(TOKEN_KEY);
     if (!token) {
       setLoading(false);
       return;
@@ -51,11 +50,10 @@ function NotificationsPage() {
   };
 
   useEffect(() => {
-    fetchNotifications();
-  }, []);
+    if (!authLoading) fetchNotifications();
+  }, [token, authLoading]);
 
   const markAllRead = async () => {
-    const token = localStorage.getItem(TOKEN_KEY);
     if (!token) return;
 
     try {

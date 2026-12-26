@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
 import { API_URL } from "@/lib/config";
+import { formatRupees } from "@/lib/cycles";
 import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -12,7 +13,6 @@ export function FeaturedAuctions() {
     fetch(`${API_URL}/api/auctions`)
       .then(res => res.json())
       .then(data => {
-        console.log("[FeaturedAuctions] API response:", data);
         setAuctions((data.auctions || []).filter((a: any) => !a.ended).slice(0, 3).map((a: any) => ({
           id: a.id,
           image: a.image,
@@ -21,7 +21,7 @@ export function FeaturedAuctions() {
           sellerInitial: a.sellerInitial,
           condition: a.condition,
           timeLeft: a.timeLeft,
-          currentBid: `₹${a.currentBid.toLocaleString()}`,
+          currentBid: formatRupees(a.currentBid),
           bids: a.bids,
         })));
         setLoading(false);
@@ -79,7 +79,7 @@ export function FeaturedAuctions() {
                   className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${
+                  {auction.condition && <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${
                     auction.condition === "New"
                       ? "bg-green-500 text-white"
                       : auction.condition === "Like New"
@@ -87,7 +87,7 @@ export function FeaturedAuctions() {
                       : "bg-orange-500 text-white"
                   }`}>
                     {auction.condition}
-                  </span>
+                  </span>}
                   <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
                     <span className="flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-xs text-white">
                       <Clock className="h-3 w-3" />

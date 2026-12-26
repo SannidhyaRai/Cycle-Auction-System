@@ -2,13 +2,19 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
+import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
+import { formatRupees } from "@/lib/cycles";
 import { ArrowLeft, Eye, ShieldCheck, MapPin, CreditCard, ChevronLeft, ChevronRight, Headset } from "lucide-react";
-import { useState } from "react";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 const MIN_BID_INCREMENT = 100;
+
+function formatTimeLeft(ms: number) {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m ${seconds % 60}s`;
+}
 
 export const Route = createFileRoute("/auctions/$id")({
   component: AuctionDetail,
@@ -53,18 +59,23 @@ export const Route = createFileRoute("/auctions/$id")({
 });
 
 function AuctionDetail() {
-  const { auction, bidders: initialBidders } = Route.useLoaderData();
-  const [currentBid, setCurrentBid] = useState(Number(auction.currentBid));
-  const [bidsCount, setBidsCount] = useState(auction.bids);
-  const [bidders, setBidders] = useState(initialBidders ?? []);
+  const loaderData = Route.useLoaderData();
+  const [{ auction, bidders }, setLive] = useState(loaderData);
+  const { token } = useAuth();
+  const currentBid: number = auction.currentBid;
+  const bidsCount: number = auction.bids;
   const [bid, setBid] = useState("");
   const [loading, setLoading] = useState(false);
   const [complaint, setComplaint] = useState("");
   const [complaintLoading, setComplaintLoading] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [zoomed, setZoomed] = useState(false);
-  const [liveTimeLeft, setLiveTimeLeft] = useState(auction.timeLeft);
-  const isEnded = Boolean(auction.ended);
+  // Unknown until the page is running in the browser, so it matches the server's HTML.
+  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+  const [clockOffset, setClockOffset] = useState(0);
+  const isEnded = Boolean(auction.ended) || remainingMs === 0;
+  // The backend picks the winner within a minute of the auction ending.
+  const isSettled = Boolean(auction.endedAt);
   const hasWinner = Boolean(auction.winnerId && auction.winnerName);
   const photos = (auction as any).photos?.filter(Boolean) ?? [];
   const currentImage = photos[photoIndex] || auction.image;
@@ -72,69 +83,51 @@ function AuctionDetail() {
   const minNext = Math.ceil(Number(currentBid) + MIN_BID_INCREMENT);
   const quickBids = [0, 1, 2, 3].map((step) => minNext + step * MIN_BID_INCREMENT);
 
+  useEffect(() => setLive(loaderData), [loaderData]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/auctions/${auction.id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) return;
+
+      const fresh = await res.json();
+      setLive(fresh);
+      // Count down on the server's clock, because the device's clock may be wrong.
+      setClockOffset(new Date(fresh.serverTime).getTime() - Date.now());
+    } catch (error) {
+      // One missed update does not matter: the next one is seconds away
+      console.warn("Background sync dropped:", error);
+    }
+  }, [auction.id, token]);
+
+  // Keep going after time runs out, until the winner has been decided.
   useEffect(() => {
-    // We only poll if the auction is active
-    if (isEnded) return;
+    refresh();
+    if (isSettled) return;
 
-    const pollInterval = setInterval(async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/auctions/${auction.id}`);
-        if (!res.ok) return;
-        
-        const freshData = await res.json();
-        const freshAuction = freshData.auction;
-        
-        // Sync the live state from the database
-        setCurrentBid(Number(freshAuction.currentBid));
-        setBidsCount(freshAuction.bids);
-        
-        // Only update bidders if they actually changed to prevent UI flickering
-        if (JSON.stringify(freshData.bidders) !== JSON.stringify(bidders)) {
-          setBidders(freshData.bidders);
-        }
-        
-      } catch (error) {
-        // Fail silently in the background if a single poll drops
-        console.warn("Background sync dropped:", error);
-      }
-    }, 3000); // Fetches fresh data every 3 seconds
-
-    return () => clearInterval(pollInterval);
-  }, [auction.id, isEnded, bidders]);
+    const interval = setInterval(refresh, 3000);
+    return () => clearInterval(interval);
+  }, [refresh, isSettled]);
 
   useEffect(() => {
-    if (isEnded || !auction.endTime) return;
+    const endMs = new Date(auction.endTime).getTime();
+    const tick = () => setRemainingMs(Math.max(0, endMs - Date.now() - clockOffset));
 
-    const timer = setInterval(() => {
-      const endMs = new Date(auction.endTime).getTime();
-      const nowMs = new Date().getTime();
-      const remainingMs = Math.max(0, endMs - nowMs);
-
-      if (remainingMs === 0) {
-        setLiveTimeLeft("Ended");
-        clearInterval(timer);
-        return;
-      }
-
-      const hours = Math.floor(remainingMs / (1000 * 60 * 60));
-      const minutes = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((remainingMs % (1000 * 60)) / 1000);
-
-      setLiveTimeLeft(`${hours}h ${minutes}m ${seconds}s`);
-    }, 1000);
-
+    tick();
+    const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [auction.endTime, isEnded]);
+  }, [auction.endTime, clockOffset]);
 
   const placeBid = async () => {
-    const token = localStorage.getItem("cyclehub_token");
     if (!token) return toast.error("Please login to bid");
     if (isEnded) return toast.error("This auction has already ended");
 
     const amount = Number(bid);
     if (!bid || Number.isNaN(amount)) return toast.error("Enter a valid bid amount");
     if (!Number.isInteger(amount)) return toast.error("Bid must be a whole INR amount");
-    if (amount < minNext) return toast.error(`Bid must be at least ₹${minNext.toLocaleString()}`);
+    if (amount < minNext) return toast.error(`Bid must be at least ${formatRupees(minNext)}`);
 
     setLoading(true);
     try {
@@ -152,11 +145,13 @@ function AuctionDetail() {
         return toast.error(data.message || "Failed to place bid");
       }
 
-      setCurrentBid(data.currentBid);
-      setBidsCount((count: number) => count + 1);
-      setBidders((prev: any) => [data.bid, ...prev].slice(0, 5));
+      setLive((prev: any) => ({
+        ...prev,
+        auction: { ...prev.auction, currentBid: data.currentBid, bids: prev.auction.bids + 1 },
+        bidders: [data.bid, ...prev.bidders].slice(0, 5),
+      }));
       setBid("");
-      toast.success(`Bid of ₹${amount.toLocaleString()} placed!`);
+      toast.success(`Bid of ${formatRupees(amount)} placed!`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to place bid");
     } finally {
@@ -165,7 +160,6 @@ function AuctionDetail() {
   };
 
   const submitComplaint = async () => {
-    const token = localStorage.getItem("cyclehub_token");
     if (!token) return toast.error("Please login to submit a complaint");
     if (!complaint.trim()) return toast.error("Enter your complaint first");
 
@@ -284,7 +278,7 @@ function AuctionDetail() {
 
               <div className="mt-8">
                 <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-                  {auction.brand} · {auction.category} · {auction.year}
+                  {[auction.brand, auction.category, auction.year, auction.condition].filter(Boolean).join(" · ")}
                 </p>
 
                 <h1 className="mt-2 font-heading text-3xl font-bold text-foreground md:text-4xl">
@@ -295,7 +289,7 @@ function AuctionDetail() {
                   <Eye className="h-4 w-4" /> {auction.watching} watching
                 </p>
 
-                <p className="mt-6 leading-relaxed text-foreground/80">
+                <p className="mt-6 whitespace-pre-line break-words leading-relaxed text-foreground/80">
                   {auction.description}
                 </p>
 
@@ -334,12 +328,16 @@ function AuctionDetail() {
 
                 {isEnded ? (
                   <div className="mt-3 rounded-lg border border-green-500/40 bg-green-500/10 px-4 py-3 text-sm font-semibold text-green-700">
-                    {hasWinner ? `Auction Winner: ${auction.winnerName}` : bidsCount > 0 ? "Auction ended." : "No winner declared for this auction."}
+                    {hasWinner
+                      ? `Auction Winner: ${auction.winnerName}`
+                      : isSettled
+                        ? "Auction ended with no bids."
+                        : "Auction ended. Confirming the result..."}
                   </div>
                 ) : (
                   <div className="mt-3 rounded-lg bg-foreground px-4 py-3 text-center">
                     <div className="font-heading text-2xl font-bold text-background">
-                      {liveTimeLeft}
+                      {remainingMs === null ? auction.timeLeft : formatTimeLeft(remainingMs)}
                     </div>
                     <div className="text-[10px] font-semibold uppercase tracking-[0.25em] text-background/70">
                       Time remaining
@@ -350,26 +348,26 @@ function AuctionDetail() {
                 <div className="mt-6">
                   <p className="text-xs text-muted-foreground">Current Highest Bid</p>
                   <p className="font-heading text-4xl font-bold text-amber">
-                    ₹{currentBid.toLocaleString()}
+                    {formatRupees(currentBid)}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {bidsCount} bids · Base: ₹{auction.baseBid.toLocaleString()}
+                    {bidsCount} bids · Base: {formatRupees(auction.baseBid)}
                   </p>
                 </div>
 
                 <div className="mt-6">
                   <p className="mb-2 text-sm font-semibold text-foreground">
-                    Quick bids · min ₹{minNext.toLocaleString()}
+                    Quick bids · min {formatRupees(minNext)}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     {quickBids.map((amount) => (
                       <button
                         key={amount}
                         onClick={() => setBid(String(amount))}
-                        disabled={isEnded}
+                        disabled={isEnded || auction.isOwner}
                         className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
                       >
-                        ₹{amount.toLocaleString()}
+                        {formatRupees(amount)}
                       </button>
                     ))}
                   </div>
@@ -388,7 +386,7 @@ function AuctionDetail() {
                       placeholder={`Min ${minNext}`}
                       min={minNext}
                       step={MIN_BID_INCREMENT}
-                      disabled={isEnded}
+                      disabled={isEnded || auction.isOwner}
                       className="w-full bg-transparent px-2 py-2 text-sm focus:outline-none"
                     />
                   </div>
@@ -396,10 +394,10 @@ function AuctionDetail() {
 
                 <button
                   onClick={placeBid}
-                  disabled={loading || isEnded}
+                  disabled={loading || isEnded || auction.isOwner}
                   className="mt-3 w-full rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground transition hover:bg-teal-dark disabled:opacity-50"
                 >
-                  {isEnded ? "Auction Ended" : loading ? "Placing..." : "Place Bid"}
+                  {isEnded ? "Auction Ended" : auction.isOwner ? "This is your listing" : loading ? "Placing..." : "Place Bid"}
                 </button>
 
                 <div className="mt-6 rounded-lg border border-border bg-background p-4">
@@ -422,7 +420,7 @@ function AuctionDetail() {
                             <p className="text-xs text-muted-foreground">{bidEntry.time}</p>
                           </div>
                           <p className="text-sm font-bold text-amber">
-                            ₹{bidEntry.amount.toLocaleString()}
+                            {formatRupees(bidEntry.amount)}
                           </p>
                         </li>
                       ))}
@@ -434,7 +432,7 @@ function AuctionDetail() {
 
                 {isEnded && hasWinner && (
                   <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-foreground">
-                    {auction.winnerName} won this auction at ₹{currentBid.toLocaleString()}.
+                    {auction.winnerName} won this auction at {formatRupees(currentBid)}.
                   </div>
                 )}
                 <p className="mt-3 text-xs text-muted-foreground">

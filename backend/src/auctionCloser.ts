@@ -1,5 +1,6 @@
 import { pool } from "./db.js";
 import { HttpError } from "./errors.js";
+import { cycleTitle, formatRupees } from "./format.js";
 
 const CHECK_INTERVAL_MS = 60_000;
 
@@ -21,7 +22,7 @@ export async function closeAuction(auctionId: number, adminId?: string) {
     await connection.beginTransaction();
 
     const [auctionRows] = await connection.query(
-      `SELECT a.end_time, a.ended_at, a.current_bid, a.min_bid, c.owner_id, c.brand, c.model
+      `SELECT a.end_time, a.ended_at, a.current_bid, a.min_bid, c.owner_id, c.title, c.brand, c.model
        FROM auction a
        JOIN cycle c ON c.cycle_id = a.cycle_id
        WHERE a.auction_id = ?
@@ -60,8 +61,8 @@ export async function closeAuction(auctionId: number, adminId?: string) {
       [endedAt, endedAt, adminId ?? null, winner?.id ?? null, auctionId],
     );
 
-    const title = `${auction.brand ?? "Bike"} ${auction.model ?? ""}`.trim();
-    const price = winner ? `₹${winner.amount.toLocaleString("en-IN")}` : "";
+    const title = cycleTitle(auction);
+    const price = winner ? formatRupees(winner.amount) : "";
     const notify = (studentId: string, heading: string, message: string, type: string) =>
       connection.query(
         "INSERT INTO notifications (title, message, type, student_id, auction_id) VALUES (?, ?, ?, ?, ?)",

@@ -16,6 +16,17 @@ interface User {
 const TOKEN_KEY = "cyclehub_token";
 const USER_KEY = "cyclehub_user";
 
+/** The saved login, or null. For code outside components; components should use useAuth. */
+export function readStoredAuth(): { user: User; token: string } | null {
+  try {
+    const token = localStorage.getItem(TOKEN_KEY);
+    const user = JSON.parse(localStorage.getItem(USER_KEY) ?? "null");
+    return token && user ? { user, token } : null;
+  } catch {
+    return null; // Unreadable data counts as logged out
+  }
+}
+
 // 1. Create the Context
 interface AuthContextType {
   user: User | null;
@@ -34,35 +45,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const initializeAuth = async () => {
-      const storedToken = localStorage.getItem(TOKEN_KEY);
-      const storedUser = localStorage.getItem(USER_KEY);
-      
-      if (storedToken && storedUser) {
-        try {
-          // Verify the token is still valid with the backend
-          const res = await fetch(`${API_URL}/api/profile`, {
-            headers: { Authorization: `Bearer ${storedToken}` },
-          });
-          
-          if (!res.ok) throw new Error("Token expired");
-          
-          // Token is valid, set the state
-          setToken(storedToken);
-          setUser(JSON.parse(storedUser));
-        } catch (error) {
-          // Token is invalid/expired, wipe the slate clean
-          localStorage.removeItem(TOKEN_KEY);
-          localStorage.removeItem(USER_KEY);
-        }
-      }
-      setLoading(false);
-    };
-
-    initializeAuth();
-  }, []);
-
   const login = (userData: User, authToken: string) => {
     setUser(userData);
     setToken(authToken);
@@ -76,6 +58,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
   };
+
+  useEffect(() => {
+    const stored = readStoredAuth();
+    setLoading(false);
+    if (!stored) return;
+
+    // Trust the saved login straight away, then check it in the background.
+    setUser(stored.user);
+    setToken(stored.token);
+
+    const verify = async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/profile`, {
+          headers: { Authorization: `Bearer ${stored.token}` },
+        });
+        const freshUser = res.ok ? (await res.json()).user : null;
+
+        // Ignore the answer if the user logged out or switched account meanwhile.
+        if (readStoredAuth()?.token !== stored.token) return;
+
+        if (freshUser) login(freshUser, stored.token);
+        else if (res.status === 401) logout();
+      } catch {
+        // The backend is unreachable. That says nothing about the login, so keep it.
+      }
+    };
+
+    verify();
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, token, loading, login, logout, isAuthenticated: !!token && !!user }}>

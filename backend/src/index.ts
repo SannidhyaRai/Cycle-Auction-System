@@ -2,9 +2,10 @@ import "./env.js";
 import express, { Response } from "express";
 import cors from "cors";
 import { dbReady, pool } from "./db.js";
-import { adminMiddleware, authMiddleware, AuthRequest, generateToken } from "./auth.js";
+import { adminMiddleware, authMiddleware, AuthRequest, generateToken, optionalAuthMiddleware } from "./auth.js";
 import { closeAuction, startAuctionCloser } from "./auctionCloser.js";
 import { asyncHandler, errorHandler, HttpError } from "./errors.js";
+import { cycleTitle, formatRupees } from "./format.js";
 import {
   bidSchema,
   complaintSchema,
@@ -66,7 +67,7 @@ const toPublicUploadUrl = (photoUrl?: string | null) => {
 };
 
 const auctionToResponse = (row: any) => {
-  const currentBid = row.current_bid ?? row.min_bid ?? 0;
+  const currentBid = Number(row.current_bid ?? row.min_bid ?? 0);
   const endTime = new Date(row.end_time);
   const now = new Date();
   const remainingMs = Math.max(0, endTime.getTime() - now.getTime());
@@ -77,11 +78,11 @@ const auctionToResponse = (row: any) => {
   return {
     id: String(row.auction_id),
     cycleId: Number(row.cycleId ?? 0),
-    title: `${row.brand ?? "Bike"} ${row.model ?? ""}`.trim(),
+    title: cycleTitle(row),
     brand: row.brand ?? "Unknown Brand",
-    year: row.age ?? "Unknown year of makeing",
+    year: row.model_year ?? null,
     category: row.category ?? "Unknown category",
-    condition: row.age === 0 ? "New" : row.age === 1 ? "Like New" : "Good",
+    condition: row.cycle_condition ?? null,
     seller: row.sellerName ?? "Seller",
     sellerInitial: row.sellerName ? String(row.sellerName).trim().charAt(0).toUpperCase() : "S",
     winnerId: row.winner_id ?? null,
@@ -129,7 +130,7 @@ const serializeComplaint = (row: any) => ({
   adminResponse: row.admin_response ?? "",
   resolvedAt: row.resolved_at ?? null,
   auctionId: Number(row.auction_id),
-  auctionTitle: `${row.brand ?? "Bike"} ${row.model ?? ""}`.trim(),
+  auctionTitle: cycleTitle(row),
   reporter: row.reporterName ?? "Unknown",
   reporterEmail: row.reporterEmail ?? "",
   resolvedBy: row.resolvedByName ?? null,
@@ -183,8 +184,8 @@ app.get("/api/health", (req, res) => {
 app.get("/api/auctions", asyncHandler(async (req, res) => {
   try {
     const [rows] = await pool.query(
-      `SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, c.cycle_id AS cycleId,
-              c.brand, c.model, c.category, c.age, c.colour, c.gear_count, c.brake_type, c.frame_size, c.weight, c.description,
+      `SELECT a.auction_id, a.start_time, a.end_time, a.ended_at, a.current_bid, a.min_bid, c.cycle_id AS cycleId, c.owner_id,
+              c.title, c.brand, c.model, c.category, c.cycle_condition, c.model_year, c.colour, c.gear_count, c.brake_type, c.frame_size, c.weight, c.description,
               s.name AS sellerName, COUNT(b.bid_id) AS bidCount,
               a.winner_id, winner.name AS winnerName
        FROM auction a
@@ -224,13 +225,13 @@ app.get("/api/auctions", asyncHandler(async (req, res) => {
   }
 }));
 
-app.get("/api/auctions/:id", asyncHandler(async (req, res) => {
+app.get("/api/auctions/:id", optionalAuthMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
   const auctionId = idSchema.parse(req.params.id);
 
   try {
     const [rows] = await pool.query(
-      `SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, c.cycle_id AS cycleId,
-              c.brand, c.model, c.category, c.age, c.colour, c.gear_count, c.brake_type, c.frame_size, c.weight, c.description,
+      `SELECT a.auction_id, a.start_time, a.end_time, a.ended_at, a.current_bid, a.min_bid, c.cycle_id AS cycleId, c.owner_id,
+              c.title, c.brand, c.model, c.category, c.cycle_condition, c.model_year, c.colour, c.gear_count, c.brake_type, c.frame_size, c.weight, c.description,
               s.name AS sellerName, COUNT(b.bid_id) AS bidCount, a.winner_id, winner.name AS winnerName
        FROM auction a
        JOIN cycle c ON a.cycle_id = c.cycle_id
@@ -274,7 +275,11 @@ app.get("/api/auctions/:id", asyncHandler(async (req, res) => {
       [auctionId],
     );
 
-    res.json({ auction, bidders: (bids as any[]).map(bidToResponse) });
+    res.json({
+      auction: { ...auction, isOwner: req.studentId === (rows as any[])[0].owner_id },
+      bidders: (bids as any[]).map(bidToResponse),
+      serverTime: new Date(),
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Unable to fetch auction details" });
@@ -293,9 +298,11 @@ app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: Auth
 
     // The 'FOR UPDATE' flag locks this specific row until we commit or rollback
     const [rows] = await connection.query(
-      `SELECT current_bid, min_bid, end_time, ended_at 
-       FROM auction 
-       WHERE auction_id = ? FOR UPDATE`,
+      `SELECT a.current_bid, a.min_bid, a.end_time, a.ended_at, c.owner_id
+       FROM auction a
+       JOIN cycle c ON c.cycle_id = a.cycle_id
+       WHERE a.auction_id = ?
+       FOR UPDATE OF a`,
       [auctionId]
     );
 
@@ -305,6 +312,11 @@ app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: Auth
     }
 
     const auction = (rows as any[])[0];
+    if (auction.owner_id === studentId) {
+      await connection.rollback();
+      return res.status(403).json({ message: "You cannot bid on your own cycle" });
+    }
+
     const hasEnded = !!auction.ended_at || new Date(auction.end_time).getTime() <= Date.now();
     
     if (hasEnded) {
@@ -317,7 +329,7 @@ app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: Auth
 
     if (bidAmount < minRequired) {
       await connection.rollback();
-      return res.status(400).json({ message: `Bid must be at least ₹${minRequired.toLocaleString()}` });
+      return res.status(400).json({ message: `Bid must be at least ${formatRupees(minRequired)}` });
     }
 
     // Now we can safely insert and update, knowing nobody else changed the current_bid
@@ -502,7 +514,7 @@ app.post("/api/upload", authMiddleware, upload.single("photo"), asyncHandler(asy
 app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), asyncHandler(async (req: AuthRequest, res: Response) => {
   const studentId = req.studentId;
 
-  const { brand, model, year, category, color, wheel, gears, brakes, weight, description, basePrice, duration } = listingSchema.parse(req.body);
+  const { title, brand, model, year, category, condition, color, wheel, gears, brakes, weight, description, basePrice, duration } = listingSchema.parse(req.body);
   const photoUrls = (req as any).files ? ((req as any).files as any[]).map(f => `/uploads/${f.filename}`) : [];
 
   if (photoUrls.length === 0) {
@@ -514,9 +526,9 @@ app.post("/api/list-cycle", authMiddleware, upload.array("photos", 6), asyncHand
     await connection.beginTransaction();
 
     const [cycleResult] = await connection.query(
-      `INSERT INTO cycle (brand, model, category, age, colour, gear_count, brake_type, frame_size, weight, description, owner_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [brand, model, category, year, color, gears, brakes, wheel, weight, description, studentId]
+      `INSERT INTO cycle (title, brand, model, category, cycle_condition, model_year, colour, gear_count, brake_type, frame_size, weight, description, owner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [title, brand, model, category, condition, year, color, gears, brakes, wheel, weight, description, studentId]
     );
 
     const cycleId = (cycleResult as any).insertId;
@@ -646,7 +658,7 @@ app.get("/api/admin/auctions", authMiddleware, adminMiddleware, asyncHandler(asy
   try {
     const [rows] = await pool.query(
       `SELECT a.auction_id, a.start_time, a.end_time, a.current_bid, a.min_bid, a.ended_at,
-              c.brand, c.model, s.name AS sellerName,
+              c.title, c.brand, c.model, s.name AS sellerName,
               COUNT(DISTINCT b.bid_id) AS bidCount,
               COUNT(DISTINCT cmp.complaint_id) AS complaintCount
        FROM auction a
@@ -665,7 +677,7 @@ app.get("/api/admin/auctions", authMiddleware, adminMiddleware, asyncHandler(asy
 
         return {
           id: Number(row.auction_id),
-          title: `${row.brand ?? "Bike"} ${row.model ?? ""}`.trim(),
+          title: cycleTitle(row),
           seller: row.sellerName ?? "Seller",
           currentBid: Number(row.current_bid ?? row.min_bid ?? 0),
           minBid: Number(row.min_bid ?? 0),
@@ -710,7 +722,7 @@ app.get("/api/admin/complaints", authMiddleware, adminMiddleware, asyncHandler(a
               cmp.resolved_at, cmp.auction_id,
               reporter.name AS reporterName, reporter.email AS reporterEmail,
               resolver.name AS resolvedByName,
-              c.brand, c.model
+              c.title, c.brand, c.model
        FROM complaints cmp
        JOIN student reporter ON reporter.student_id = cmp.student_id
        JOIN auction a ON a.auction_id = cmp.auction_id
@@ -747,7 +759,7 @@ app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, asyncHan
 
     const isClosed = !ACTIVE_COMPLAINT_STATUSES.includes(status);
     const [complaintRows] = await pool.query(
-      `SELECT cmp.student_id, cmp.auction_id, c.brand, c.model
+      `SELECT cmp.student_id, cmp.auction_id, c.title, c.brand, c.model
        FROM complaints cmp
        JOIN auction a ON a.auction_id = cmp.auction_id
        JOIN cycle c ON c.cycle_id = a.cycle_id
@@ -764,7 +776,7 @@ app.patch("/api/admin/complaints/:id", authMiddleware, adminMiddleware, asyncHan
 
     const complaint = (complaintRows as any[])[0];
     if (complaint) {
-      const auctionTitle = `${complaint.brand ?? "Bike"} ${complaint.model ?? ""}`.trim();
+      const auctionTitle = cycleTitle(complaint);
       const statusLabel = status.replace("_", " ");
       const message = adminResponse
         ? `Your complaint for ${auctionTitle} is now ${statusLabel}. Admin response: ${adminResponse}`
@@ -796,7 +808,7 @@ app.get("/api/my-bids", authMiddleware, asyncHandler(async (req: AuthRequest, re
   try {
     const [rows] = await pool.query(
       `SELECT b.bid_id, b.amount, b.bid_time, a.auction_id, a.current_bid, a.end_time,
-              c.brand, c.model, c.age, s.name AS sellerName, a.winner_id, a.ended_at
+              c.title, c.brand, c.model, s.name AS sellerName, a.winner_id, a.ended_at
        FROM bids b
        JOIN auction a ON b.auction_id = a.auction_id
        JOIN cycle c ON a.cycle_id = c.cycle_id
@@ -813,8 +825,7 @@ app.get("/api/my-bids", authMiddleware, asyncHandler(async (req: AuthRequest, re
       auctionId: row.auction_id,
       currentBid: Number(row.current_bid),
       endTime: row.end_time,
-      cycleTitle: `${row.brand} ${row.model}`.trim(),
-      cycleAge: row.age,
+      cycleTitle: cycleTitle(row),
       sellerName: row.sellerName,
       isWinning: Number(row.amount) === Number(row.current_bid),
       hasEnded: !!row.ended_at || new Date(row.end_time).getTime() <= Date.now(),
@@ -833,7 +844,7 @@ app.get("/api/my-listings", authMiddleware, asyncHandler(async (req: AuthRequest
 
   try {
     const [rows] = await pool.query(
-      `SELECT c.cycle_id, c.brand, c.model, c.age, c.colour, c.description,
+      `SELECT c.cycle_id, c.title, c.brand, c.model, c.cycle_condition, c.model_year, c.colour, c.description,
               a.auction_id, a.current_bid, a.min_bid, a.end_time, a.start_time, a.ended_at, a.winner_id,
               COUNT(b.bid_id) AS bidCount
        FROM cycle c
@@ -857,9 +868,9 @@ app.get("/api/my-listings", authMiddleware, asyncHandler(async (req: AuthRequest
 
       return {
         cycleId: row.cycle_id,
-        brand: row.brand,
-        model: row.model,
-        age: row.age,
+        title: cycleTitle(row),
+        year: row.model_year,
+        condition: row.cycle_condition,
         colour: row.colour,
         description: row.description,
         auctionId: row.auction_id || null,
