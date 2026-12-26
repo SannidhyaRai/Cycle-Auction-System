@@ -35,8 +35,9 @@ export type AuctionState = {
     image: string;
     photos: string[];
     specs: Record<string, string | null>;
-    /** Only in API responses. Live updates go to everyone, so they leave it out. */
+    /** Only in API responses. Live updates go to everyone, so they leave these out. */
     isOwner?: boolean;
+    isWinner?: boolean;
   };
   bidders: { name: string; amount: number; time: string }[];
   serverTime: string;

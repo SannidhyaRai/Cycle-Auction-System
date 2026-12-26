@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS `auction` (
   `ended_at` datetime DEFAULT NULL,
   `ended_by` varchar(20) DEFAULT NULL,
   `winner_id` varchar(20) DEFAULT NULL,
+  `handed_over_at` datetime DEFAULT NULL,
   `cycle_id` int NOT NULL,
   PRIMARY KEY (`auction_id`),
   KEY `fk_auction_cycle` (`cycle_id`),

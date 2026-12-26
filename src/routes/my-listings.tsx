@@ -109,7 +109,11 @@ function MyListingsPage() {
                   )}
                   {listing.hasAuction && listing.hasEnded && (
                     <p className="mt-4 text-sm text-muted-foreground">
-                      {listing.winnerName ? `Winner declared: ${listing.winnerName}.` : "Auction ended without a winner."}
+                      {!listing.winnerName
+                        ? "Auction ended without a winner."
+                        : listing.handedOver
+                          ? `Handed over to ${listing.winnerName}.`
+                          : `Sold to ${listing.winnerName}. Open the auction for their contact details.`}
                     </p>
                   )}
                 </>

@@ -108,5 +108,6 @@ export async function getAuctionDetail(auctionId: number) {
     bidders: (bids as any[]).map(bidToResponse),
     serverTime: new Date(),
     ownerId: row.owner_id as string,
+    winnerId: row.winner_id as string | null,
   };
 }

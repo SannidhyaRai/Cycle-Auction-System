@@ -109,7 +109,7 @@ function joinAuction(auctionId: number, member: WebSocket) {
     const detail = await getAuctionDetail(auctionId);
     if (!detail) return null;
 
-    const { ownerId: _private, ...publicState } = detail;
+    const { ownerId: _owner, winnerId: _winner, ...publicState } = detail;
     return publicState;
   });
 }

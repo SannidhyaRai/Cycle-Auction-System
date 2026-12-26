@@ -108,7 +108,7 @@ function RegisterPage() {
           <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
             <Input name="name" label="Full Name" />
             <Input name="email" label="University Email" type="email" placeholder="you@snu.edu.in" hint="Must end with @snu.edu.in" />
-            <Input name="contact" label="Contact Number" placeholder="+91 98765 43210" />
+            <Input name="contact" label="Contact Number" placeholder="+91 98765 43210" hint="Only shown to the other student after you buy or sell a cycle" />
             <Input name="roll" label="Roll Number" hint="10-digit numeric roll number" />
             <div>
               <label className="block text-sm font-semibold mb-1.5">Branch / Programme</label>

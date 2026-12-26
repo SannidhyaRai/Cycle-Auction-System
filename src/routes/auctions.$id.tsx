@@ -2,6 +2,7 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Footer } from "@/components/Footer";
+import { Handover } from "@/components/Handover";
 import { useLiveSocket } from "@/hooks/use-live-socket";
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
@@ -99,8 +100,9 @@ function AuctionDetail() {
       const isStale = next.id !== old.id || next.bids < old.bids || (old.endedAt && !next.endedAt);
       if (isStale) return prev;
 
-      // Live messages go to everyone, so they do not say whose listing it is.
-      return { ...fresh, auction: { ...next, isOwner: next.isOwner ?? old.isOwner } };
+      // Live messages go to everyone, so they do not say who is looking at the page.
+      const { isOwner = old.isOwner, isWinner = old.isWinner } = next;
+      return { ...fresh, auction: { ...next, isOwner, isWinner } };
     });
     // Count down on the server's clock, because the device's clock may be wrong.
     setClockOffset(new Date(fresh.serverTime).getTime() - Date.now());
@@ -372,6 +374,10 @@ function AuctionDetail() {
                       `A bid in the last ${LATE_BID_MINUTES} minutes resets the timer to ${LATE_BID_MINUTES} minutes.`
                     )}
                   </p>
+                )}
+
+                {isSettled && hasWinner && token && (auction.isOwner || auction.isWinner) && (
+                  <Handover key={auction.id} auctionId={auction.id} />
                 )}
 
                 <div className="mt-6">

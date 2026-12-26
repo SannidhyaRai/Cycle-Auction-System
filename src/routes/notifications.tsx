@@ -99,7 +99,7 @@ function NotificationsPage() {
           <div className="mt-8 rounded-3xl border border-border bg-card p-12 text-center">
             <Bell className="mx-auto h-14 w-14 text-muted-foreground" />
             <p className="mt-4 text-lg font-medium text-foreground">No notifications yet</p>
-            <p className="mt-2 text-muted-foreground">We'll tell you here when you're outbid, when an auction ends, or when a complaint is updated.</p>
+            <p className="mt-2 text-muted-foreground">We'll tell you here when you're outbid, when an auction ends, when a cycle is handed over, or when a complaint is updated.</p>
           </div>
         ) : (
           <div className="mt-8 space-y-4">

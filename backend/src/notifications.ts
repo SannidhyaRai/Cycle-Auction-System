@@ -8,7 +8,7 @@ type NewNotification = {
   studentId: string;
   title: string;
   message: string;
-  type: "AUCTION_ENDED_SELLER" | "AUCTION_WON" | "COMPLAINT_NEW" | "COMPLAINT_UPDATED" | "OUTBID";
+  type: "AUCTION_ENDED_SELLER" | "AUCTION_WON" | "COMPLAINT_NEW" | "COMPLAINT_UPDATED" | "HANDED_OVER" | "OUTBID";
   auctionId?: number;
   complaintId?: number;
 };

@@ -69,7 +69,9 @@ export async function closeAuction(auctionId: number, adminId?: string) {
       studentId: auction.owner_id,
       auctionId,
       title: "Auction ended",
-      message: winner ? `${title} ended at ${price}. Winner: ${winner.name}.` : `${title} ended with no bids.`,
+      message: winner
+        ? `${title} ended at ${price}. Winner: ${winner.name}. Open the auction for their contact details.`
+        : `${title} ended with no bids.`,
       type: "AUCTION_ENDED_SELLER",
     });
     if (winner) {
@@ -77,7 +79,7 @@ export async function closeAuction(auctionId: number, adminId?: string) {
         studentId: winner.id,
         auctionId,
         title: "You won an auction",
-        message: `You won ${title} with a bid of ${price}. Pay the seller in person when you collect the cycle.`,
+        message: `You won ${title} with a bid of ${price}. Open the auction for the seller's contact details. Pay in person when you collect the cycle.`,
         type: "AUCTION_WON",
       });
     }

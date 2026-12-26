@@ -6,6 +6,7 @@ import { closeAuction, startAuctionCloser } from "./auctionCloser.js";
 import { auctionToResponse, getAuctionDetail, toPublicUploadUrl } from "./auctions.js";
 import { publishAuction, publishUnread, startLiveUpdates } from "./live.js";
 import { clearOutbid, createNotification, notifyOutbid, serializeNotification } from "./notifications.js";
+import { getHandover, markHandedOver } from "./handover.js";
 import { asyncHandler, errorHandler } from "./errors.js";
 import { cycleTitle, formatRupees } from "./format.js";
 import {
@@ -136,9 +137,20 @@ app.get("/api/auctions/:id", optionalAuthMiddleware, asyncHandler(async (req: Au
     return res.status(404).json({ message: "Auction not found" });
   }
 
-  // Tell sellers it is their own listing without revealing anyone's roll number.
-  const { ownerId, auction, ...rest } = detail;
-  res.json({ ...rest, auction: { ...auction, isOwner: req.studentId === ownerId } });
+  // Tell sellers and winners who they are without revealing anyone's roll number.
+  const { ownerId, winnerId, auction, ...rest } = detail;
+  const { studentId } = req;
+  const isOwner = studentId === ownerId;
+  const isWinner = studentId !== undefined && studentId === winnerId;
+  res.json({ ...rest, auction: { ...auction, isOwner, isWinner } });
+}));
+
+app.get("/api/auctions/:id/handover", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
+  res.json(await getHandover(idSchema.parse(req.params.id), req.studentId!));
+}));
+
+app.post("/api/auctions/:id/handover", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
+  res.json(await markHandedOver(idSchema.parse(req.params.id), req.studentId!));
 }));
 
 app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -691,7 +703,7 @@ app.get("/api/my-bids", authMiddleware, asyncHandler(async (req: AuthRequest, re
   try {
     const [rows] = await pool.query(
       `SELECT b.bid_id, b.amount, b.bid_time, a.auction_id, a.current_bid, a.end_time,
-              c.title, c.brand, c.model, s.name AS sellerName, a.winner_id, a.ended_at
+              c.title, c.brand, c.model, s.name AS sellerName, a.winner_id, a.ended_at, a.handed_over_at
        FROM bids b
        JOIN auction a ON b.auction_id = a.auction_id
        JOIN cycle c ON a.cycle_id = c.cycle_id
@@ -713,6 +725,7 @@ app.get("/api/my-bids", authMiddleware, asyncHandler(async (req: AuthRequest, re
       isWinning: Number(row.amount) === Number(row.current_bid),
       hasEnded: !!row.ended_at || new Date(row.end_time).getTime() <= Date.now(),
       isWinner: row.winner_id ? row.winner_id === studentId : false,
+      handedOver: !!row.handed_over_at,
     }));
 
     res.json({ bids, count: bids.length });
@@ -728,7 +741,7 @@ app.get("/api/my-listings", authMiddleware, asyncHandler(async (req: AuthRequest
   try {
     const [rows] = await pool.query(
       `SELECT c.cycle_id, c.title, c.brand, c.model, c.cycle_condition, c.model_year, c.colour, c.description,
-              a.auction_id, a.current_bid, a.min_bid, a.end_time, a.start_time, a.ended_at, a.winner_id,
+              a.auction_id, a.current_bid, a.min_bid, a.end_time, a.start_time, a.ended_at, a.winner_id, a.handed_over_at,
               COUNT(b.bid_id) AS bidCount
        FROM cycle c
        LEFT JOIN auction a ON c.cycle_id = a.cycle_id
@@ -764,6 +777,7 @@ app.get("/api/my-listings", authMiddleware, asyncHandler(async (req: AuthRequest
         hasAuction: !!row.auction_id,
         hasEnded: !!row.ended_at || (row.end_time ? new Date(row.end_time).getTime() <= Date.now() : false),
         winnerName,
+        handedOver: !!row.handed_over_at,
       };
     }));
 
