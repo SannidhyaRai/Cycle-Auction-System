@@ -44,7 +44,7 @@ Work from top to bottom. Items marked **(confirmed)** were reproduced by running
 
 - [x] **Live bidding with WebSockets** instead of polling every 3 seconds.
 - [x] **Outbid notifications**, with an unread badge in the navbar.
-- [ ] **Anti-sniping:** extend the auction by 2 minutes when a bid lands in the last 2 minutes.
+- [x] **Anti-sniping:** reset the timer to 2 minutes when a bid lands in the last 2 minutes.
 - [ ] **After a win:** show the buyer and seller each other's contact details, with a "mark as handed over" step.
 - [ ] **Search, sorting and pagination** on the auctions page.
 - [ ] Let sellers edit or cancel a listing that has no bids.

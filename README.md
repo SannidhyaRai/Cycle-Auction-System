@@ -9,6 +9,7 @@ The app supports user registration and login, auction listings, bidding, seller 
 - Student-only authentication using `@snu.edu.in` email addresses
 - Auction browsing with detail pages
 - Live bidding over WebSockets: new bids and results appear instantly for everyone viewing
+- Anti-sniping: a bid in the last 2 minutes resets the timer to 2 minutes, so others can respond
 - Sell flow with image upload and listing creation
 - Bid validation with minimum increment enforcement
 - User dashboards for:

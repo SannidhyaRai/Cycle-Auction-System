@@ -5,7 +5,7 @@ import { Footer } from "@/components/Footer";
 import { useLiveSocket } from "@/hooks/use-live-socket";
 import { useAuth } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
-import { formatRupees, type AuctionState } from "@/lib/cycles";
+import { formatRupees, LATE_BID_MINUTES, type AuctionState } from "@/lib/cycles";
 import { ArrowLeft, ShieldCheck, MapPin, ChevronLeft, ChevronRight, Headset } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -73,6 +73,9 @@ function AuctionDetail() {
   // Unknown until the page is running in the browser, so it matches the server's HTML.
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [clockOffset, setClockOffset] = useState(0);
+  const [firstEndTime, setFirstEndTime] = useState(loaderData.auction.endTime);
+  // A late bid moved the end while this page was open.
+  const isExtended = auction.endTime > firstEndTime;
   const isEnded = Boolean(auction.ended) || remainingMs === 0;
   // The backend picks the winner moments after the auction ends.
   const isSettled = Boolean(auction.endedAt);
@@ -83,7 +86,10 @@ function AuctionDetail() {
   const minNext = Math.ceil(Number(currentBid) + MIN_BID_INCREMENT);
   const quickBids = [0, 1, 2, 3].map((step) => minNext + step * MIN_BID_INCREMENT);
 
-  useEffect(() => setLive(loaderData), [loaderData]);
+  useEffect(() => {
+    setLive(loaderData);
+    setFirstEndTime(loaderData.auction.endTime);
+  }, [loaderData]);
 
   const applyUpdate = useCallback((fresh: AuctionState) => {
     setLive((prev) => {
@@ -354,6 +360,18 @@ function AuctionDetail() {
                       Time remaining
                     </div>
                   </div>
+                )}
+                {!isEnded && (
+                  <p role="status" className="mt-2 text-center text-xs text-muted-foreground">
+                    {isExtended ? (
+                      // A new key replays the animation on every extension
+                      <span key={auction.endTime} className="font-semibold text-amber animate-in fade-in zoom-in-95 duration-500">
+                        Extended! A late bid reset the timer to {LATE_BID_MINUTES} minutes.
+                      </span>
+                    ) : (
+                      `A bid in the last ${LATE_BID_MINUTES} minutes resets the timer to ${LATE_BID_MINUTES} minutes.`
+                    )}
+                  </p>
                 )}
 
                 <div className="mt-6">

@@ -7,6 +7,9 @@ export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export const LIMITS = { title: 100, shortText: 45, description: 1000, price: 999_999, minYear: 1900 };
 
+// Keep this in step with LATE_BID_WINDOW_MS in backend/src/index.ts.
+export const LATE_BID_MINUTES = 2;
+
 export const formatRupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
 /** What the backend sends for one auction, both from the API and as live updates. */

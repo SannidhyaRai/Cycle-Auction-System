@@ -31,6 +31,9 @@ app.use("/uploads", express.static(UPLOAD_DIR, { index: false }));
 
 const ACTIVE_COMPLAINT_STATUSES = ["OPEN", "UNDER_REVIEW"];
 const MIN_BID_INCREMENT = 100;
+// A bid with less time than this left resets the timer to this, so nobody can win just by
+// bidding in the last second. The auction page tells bidders about it (src/lib/cycles.ts).
+const LATE_BID_WINDOW_MS = 2 * 60 * 1000;
 
 const getHighestBidder = async (auctionId: number) => {
   const [rows] = await pool.query(
@@ -169,8 +172,9 @@ app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: Auth
       return res.status(403).json({ message: "You cannot bid on your own cycle" });
     }
 
-    const hasEnded = !!auction.ended_at || new Date(auction.end_time).getTime() <= Date.now();
-    
+    const now = Date.now();
+    const hasEnded = !!auction.ended_at || auction.end_time.getTime() <= now;
+
     if (hasEnded) {
       await connection.rollback();
       return res.status(400).json({ message: "This auction has already ended" });
@@ -195,9 +199,10 @@ app.post("/api/auctions/:id/bids", authMiddleware, asyncHandler(async (req: Auth
       'INSERT INTO bids (amount, bidder_id, auction_id) VALUES (?, ?, ?)',
       [bidAmount, studentId, auctionId]
     );
+    const endTime = new Date(Math.max(auction.end_time.getTime(), now + LATE_BID_WINDOW_MS));
     await connection.query(
-      'UPDATE auction SET current_bid = ? WHERE auction_id = ?',
-      [bidAmount, auctionId]
+      'UPDATE auction SET current_bid = ?, end_time = ? WHERE auction_id = ?',
+      [bidAmount, endTime, auctionId]
     );
 
     const isOutbid = previousLeader !== undefined && previousLeader !== studentId;
